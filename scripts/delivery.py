@@ -139,8 +139,9 @@ def finish(action, summary):
         require(m.get('cycle') == s['cycle'] and m['head'] == clean_head(), 'Re-run prepare')
         review = candidate/'review.md'
         verdict = review.read_text().splitlines() if review.is_file() else []
-        require(verdict[:2] == ['PASS', 'Амбиция: PASS'] and any(line.strip() for line in verdict[2:]),
-                'Need independent PASS, Амбиция: PASS and a comparison with Stable')
+        require(verdict[:3] == ['PASS', 'Амбиция: PASS', 'Стиль: PASS'] and
+                any(line.strip() for line in verdict[3:]),
+                'Need PASS, Амбиция: PASS, Стиль: PASS and a comparison with Stable')
         require(fingerprint(candidate) == m['digest'], 'Candidate changed; re-run prepare')
         n = m['number']
         require(n.isdigit(), 'Invalid version')

@@ -65,14 +65,18 @@ class Delivery(unittest.TestCase):
         d.prepare(build)
         with self.assertRaises(SystemExit):
             d.finish('ship', 'missing review')
-        for verdict in ['PASS\nIndependent review', 'PASS\nАмбиция: REVISE\nToo small',
-                        'REVISE\nАмбиция: PASS\nBroken', 'PASS\nАмбиция: PASS\n']:
+        for verdict in ['PASS\nIndependent review',
+                        'REVISE\nАмбиция: PASS\nСтиль: PASS\nBroken',
+                        'PASS\nАмбиция: REVISE\nСтиль: PASS\nToo small',
+                        'PASS\nАмбиция: PASS\nSame style',
+                        'PASS\nАмбиция: PASS\nСтиль: REVISE\nRecolour',
+                        'PASS\nАмбиция: PASS\nСтиль: PASS\n']:
             (d.candidate/'review.md').write_text(verdict)
             with self.assertRaises(SystemExit):
                 d.finish('ship', 'insufficient verdict')
             self.assertFalse(d.current.exists())
         def ship():
-            (d.candidate/'review.md').write_text('PASS\nАмбиция: PASS\nIndependent comparison')
+            (d.candidate/'review.md').write_text('PASS\nАмбиция: PASS\nСтиль: PASS\nIndependent comparison')
             d.finish('ship', 'visible change')
         ship()
         self.assertEqual(urlopen(url).read(), b'v001')
