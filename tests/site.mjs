@@ -251,6 +251,17 @@ function sheet(seed, shots) {
   writeFileSync(join(out, `${seed}.png`), PNG.sync.write(result, { deflateLevel: 4 }))
 }
 
+// Both ends of a branch must bear the same seal above the direction arrow.
+async function imprint(frame) {
+  return link(frame).locator('canvas').evaluate(canvas => {
+    const crop = document.createElement('canvas')
+    crop.width = canvas.width
+    crop.height = canvas.height*.54
+    crop.getContext('2d').drawImage(canvas,0,0)
+    return crop.toDataURL()
+  })
+}
+
 async function sample(page, seed) {
   console.log('Checking seed:', seed)
   const frame = await generate(page, seed)
@@ -263,22 +274,30 @@ async function sample(page, seed) {
   await page.waitForTimeout(200)
   assert(await scroll() > 0, 'Preview did not scroll')
   await checkTargets(frame)
+  await page.mouse.move(2,2)
   const scrolled = await shot()
+  const seal = await imprint(frame)
   assert(!cover.equals(scrolled), 'No visual change on scroll')
   await link(frame).click()
   const motion = []
-  for (const ms of [95,210,365]) {
+  for (const ms of [95,210,365,599]) {
     await frame.locator('body').evaluate((_,time) => {
       for (const animation of document.getAnimations()) {
         animation.pause()
         animation.currentTime = time
       }
     },ms)
-    motion.push(await shot())
+    if (ms!==599) motion.push(await shot())
   }
+  const landing = await link(frame).boundingBox()
   await frame.locator('body').evaluate(() => document.getAnimations().forEach(a => a.play()))
   await frame.locator('body[data-page]:not([data-page="0"]) canvas').first().waitFor()
+  await page.mouse.move(2,2)
   const inner = await shot()
+  assert(seal===await imprint(frame),'Return seal changed')
+  const end = await link(frame).boundingBox()
+  const miss = Math.hypot(landing.x+landing.width/2-end.x-end.width/2,landing.y+landing.height/2-end.y-end.height/2)
+  assert(miss<1, `Return seal missed by ${miss}px`)
   assert(!motion[0].equals(scrolled) && !motion[1].equals(motion[2]) && !motion[1].equals(inner), 'No intermediate frame')
   const id = await current(frame)
   assert.equal(await text(frame), '')

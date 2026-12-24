@@ -33,45 +33,54 @@ function portal(target) {
   const c = mark.getContext('2d')
   c.scale(2,2)
   const {sign} = studio(c,book)
-  const shape = new Path2D()
-  if (orbit>.58) shape.arc(50,50,43,0,2*Math.PI)
-  else if (bend>.48) {
-    shape.moveTo(50,3); shape.lineTo(97,50); shape.lineTo(50,97); shape.lineTo(3,50); shape.closePath()
-  } else shape.rect(12,9,76,82)
-  function highlight(active) {
-    c.clearRect(0,0,100,100)
-    if (tidal) {
-      const face = active ? paper : ink
-      const mark = active ? ink : paper
-      c.fillStyle = face
-      c.strokeStyle = mark
-      c.lineWidth = 3
-      const seal = new Path2D('M26 7H74L86 50L74 93H26L14 50Z')
-      c.fill(seal)
-      c.stroke(seal)
-      sign(target,50,35,34,mark)
-      c.lineWidth = outward ? 4 : 6
-      c.stroke(new Path2D(outward ? 'M37 70H65M56 61L65 70L56 79' : 'M67 59V71H33L44 60M33 71L44 82'))
-      c.strokeStyle = active ? dye : ink
-      c.lineWidth = 4
-      const gap = active ? 0 : 6
-      c.stroke(new Path2D(`M${24-gap} 12L${12-gap} 50L${24-gap} 88M${76+gap} 12L${88+gap} 50L${76+gap} 88`))
-      return
+  // The cut belongs to the branch, not the current page. Only the arrow flips.
+  const child = outward ? target : id
+  const {joints} = book.pages[child]
+  const tips = 3+joints.length
+  const contour = new Path2D()
+  const points = []
+  const rotation = book.pages[child].tilt
+  for (let i=0;i<tips*2;i++) {
+    const joint = joints[i%joints.length]
+    const angle = i*Math.PI/tips+rotation
+    const radius = i%2 ? 34+joint.x*10 : Math.min(48,42+joint.weight*3)
+    points.push([50+radius*Math.cos(angle),50+radius*Math.sin(angle)])
+  }
+  if (book.folded || (!tidal && pen+.56*bend<.53)) {
+    // The press cuts notches in the block instead of rounding its edge.
+    contour.rect(15,9,70,82)
+    for (const {x,y} of joints) contour.rect(x<0 ? 6 : 84,46+y*63,10,9)
+  } else if (orbit>.58 || book.closed) {
+    const [x,y] = points.at(-1)
+    contour.moveTo((x+points[0][0])/2,(y+points[0][1])/2)
+    for (const [i,[u,v]] of points.entries()) {
+      const [a,b] = points[(i+1)%points.length]
+      contour.quadraticCurveTo(u,v,(a+u)/2,(b+v)/2)
     }
-    c.fillStyle = active ? paper : ink
-    c.fill(shape)
+  } else {
+    for (const point of points) contour.lineTo(...point)
+  }
+  contour.closePath()
+  function highlight(active) {
+    if (busy) return
+    c.clearRect(0,0,100,100)
+    c.lineJoin = orbit>.58 ? 'round' : 'bevel'
+    const fg = active ? ink : paper, bg = active ? paper : ink
+    c.fillStyle = bg
+    c.fill(contour)
     c.lineWidth = 3
-    c.strokeStyle = active ? ink : paper
-    c.stroke(shape)
-    const color = active ? ink : paper
-    sign(target,50,42,33,color)
-    c.strokeStyle = color
-    c.lineWidth = 3.2
-    c.stroke(new Path2D(outward ? 'M35 69H65M57 61L65 69L57 77' : 'M62 61V69H35M43 61L35 69L43 77'))
+    c.strokeStyle = fg
+    c.stroke(contour)
+    sign(child,50,37,34,fg)
+    c.lineWidth = outward ? 4 : 5
+    c.strokeStyle = fg
+    c.stroke(new Path2D(outward ? 'M36 67H64M55 58L64 67L55 76' : 'M64 59V67H36L45 58M36 67L45 76'))
     if (active) {
+      c.beginPath()
+      c.arc(50,50,48,0,Math.PI*2)
       c.lineWidth = 3
       c.strokeStyle = dye
-      c.strokeRect(2,2,96,96)
+      c.stroke()
     }
   }
   a.onfocus = a.onmouseenter = () => highlight(true)
@@ -81,7 +90,10 @@ function portal(target) {
   a.onclick = event => {
     if (!preview && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return
     event.preventDefault()
-    if (!busy) enter(a,target)
+    if (!busy) {
+      highlight(false)
+      enter(a,target)
+    }
   }
   return a
 }
@@ -89,7 +101,7 @@ function portal(target) {
 function draw() {
   pending = 0
   const w = innerWidth, h = innerHeight, ratio = Math.min(2, devicePixelRatio)
-  if (!w || !h) return
+  if (!w || !h || busy) return
   canvas.width = w*ratio
   canvas.height = h*ratio
   ctx.scale(ratio,ratio)
@@ -97,11 +109,22 @@ function draw() {
   const anchors = paint(id,w,h,t)
   ctx.fillStyle = texture
   ctx.fillRect(0,0,w,h)
-  const side = Math.min(96,Math.max(58,Math.min(w,h)*.109),w/5,h/3)
-  const placed = []
+  const side = Math.min(108,Math.max(66,Math.min(w,h)*.13),w/5,h/3)
+  const positions = layout(anchors,nav.children.length,w,h,side)
   for (const [j,a] of Array.from(nav.children).entries()) {
-    const [sx,sy,fold] = anchors[Math.floor(j*anchors.length/nav.children.length)]
+    const [x,y,sx,sy,fold] = positions[j]
     a.fold = fold
+    a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke()
+  }
+}
+
+function layout(anchors,count,w,h,side) {
+  const placed = []
+  for (let j=0;j<count;j++) {
+    const [sx,sy,fold] = anchors[Math.floor(j*anchors.length/count)]
     let x,y
     // Snap to the closest free site if a stroke extends off paper or hits a neighbour.
     let best = Infinity
@@ -118,12 +141,9 @@ function draw() {
       }
     }
     if (!isFinite(best)) throw Error('No free passage')
-    placed.push([x,y])
-    a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 1
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke()
+    placed.push([x,y,sx,sy,fold])
   }
+  return placed
 }
 
 function show(target) {
@@ -143,7 +163,7 @@ async function enter(link,target) {
     next.height = canvas.height
     const c = next.getContext('2d')
     c.scale(next.width/innerWidth,next.height/innerHeight)
-    studio(c,book).paint(target,innerWidth,innerHeight,0)
+    const anchors = studio(c,book).paint(target,innerWidth,innerHeight,0)
     c.fillStyle = texture
     c.fillRect(0,0,innerWidth,innerHeight)
     document.body.append(next)
@@ -177,7 +197,22 @@ async function enter(link,target) {
     }
     canvas.style.transformOrigin = `${ox}px ${oy}px`
     canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
-    nav.animate([{opacity:1},{opacity:0}],{...timing,duration:180})
+    const routes = book.pages[target].links
+    const branch = book.pages[target].parent===id || book.pages[id].parent===target
+    const mate = branch ? routes.indexOf(id) : -1
+    for (const a of nav.children) {
+      if (a!==link || mate<0) a.animate([{opacity:1},{opacity:0}],{...timing,duration:180})
+    }
+    if (mate>=0) {
+      const [tx,ty] = layout(anchors,routes.length,innerWidth,innerHeight,width)[mate]
+      nav.style.zIndex = '1'
+      link.style.zIndex = '1'
+      link.animate([
+        {transform:'none'},
+        {transform:`translate(${(tx-ox)*.5}px,${(ty-oy)*.5}px) scale(1.7)`},
+        {transform:`translate(${tx-ox}px,${ty-oy}px)`}
+      ],timing)
+    }
     const reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
     try { await reveal.finished } catch { return } // History traversal cancelled this transition.
   }
@@ -193,6 +228,7 @@ async function enter(link,target) {
 
 function reset() {
   busy = false
+  nav.style.zIndex = ''
   document.querySelector('body > canvas:last-child')?.remove()
   document.getAnimations().forEach(animation=>animation.cancel())
 }
@@ -203,6 +239,6 @@ if (preview) {
   history.replaceState({target:id},'')
   onpopstate = event => { reset(); show(event.state?.target ?? 0) }
 }
-onpageshow = reset
+onpageshow = event => { reset(); if (event.persisted) redraw() }
 onresize = onscroll = redraw
 show(id)

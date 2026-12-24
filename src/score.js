@@ -83,5 +83,5 @@ export function compose(phrase) {
   const across = orbit>.58 || lean<-.11
   const closed = tidal && pages[0].joints.length === 1
   const folded = tidal && pages[0].joints.length>=4
-  return {version:4, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  return {version:5, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
 }
