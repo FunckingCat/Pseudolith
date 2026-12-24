@@ -1,4 +1,5 @@
 import { stream } from './score.js'
+import { threads } from './loom.js'
 import { stamps } from './weft.js'
 
 const {min,max,sin,cos,PI,hypot,floor,abs} = Math
@@ -163,7 +164,7 @@ function glyph(n,tool,small) {
 
 export function writing(c,book) {
   const {rtl,orbit,bend}=book
-  const tool=book.punched ? stamps(book) : alphabet(book)
+  const tool=book.woven ? threads(book) : book.punched ? stamps(book) : alphabet(book)
   const strides=[5,13,19,27], cache=[]
   const s=stream(book.pages[0].seed^0x45b2)
   const compact=s(), register=s(), weight=s()*.17
@@ -182,7 +183,7 @@ export function writing(c,book) {
     return rtl ? syllables.reverse() : syllables
   }
   function type(id,small=false) {
-    if (book.punched) return tool.type(id)
+    if (tool.type) return tool.type(id)
     const n=(id*strides[floor(orbit*4)]+floor(bend*64))&63
     return cache[n+64*small]??=glyph(n,tool,small)
   }

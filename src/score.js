@@ -32,6 +32,7 @@ export function compose(phrase) {
   const rtl=r()<.45
   const scale=.7+r()*.8
   const punched=pigments()<.46, embossed=pigments()<.42
+  const woven=pigments()<.19, threaded=pigments()<.31
   for (const [id,page] of pages.entries()) {
     const seed=int(2**32), grow=stream(seed)
     page.seed=seed
@@ -48,7 +49,7 @@ export function compose(phrase) {
       article.plate=j===1 || j>1 && grow()<.39
     }
   }
-  return {version:18,angle,scale,rtl,embossed,punched,haze,vocabulary,
+  return {version:18,angle,scale,rtl,embossed,punched:!woven && punched,woven,threaded,haze,vocabulary,
     pen,bend,spread,orbit,lean,paper,ink,dye,foil,pages}
 }
 

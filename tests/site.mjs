@@ -202,7 +202,7 @@ async function checkTargets(frame) {
 async function artwork(page, id) {
   await page.locator(`body[data-page="${id}"] canvas`).first().waitFor()
   assert.equal(await text(page), '')
-  assert.equal(await page.locator('header, iframe, form, button').count(), 0)
+  assert.equal(await page.locator('header, iframe, form, button:not(.lift)').count(), 0)
   assert.equal(await page.locator('a:not([href])').count(), 0)
   await link(page).waitFor()
   await checkTargets(page)
@@ -346,6 +346,14 @@ async function sample(page, seed) {
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
   await checkTargets(frame)
+  const lift=frame.locator('button.lift')
+  if (await lift.count()) {
+    await lift.press('Enter')
+    assert.equal(await lift.getAttribute('aria-pressed'),'true')
+    assert.equal(await current(frame),'0')
+    await lift.click()
+    assert.equal(await lift.getAttribute('aria-pressed'),'false')
+  }
   const gloss=frame.locator('details').first()
   if (await gloss.count()) {
     await gloss.locator('summary').click()

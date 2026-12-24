@@ -2,6 +2,7 @@ import { filename,stream } from './score.js'
 import { passage } from './text.js'
 import { writing } from './script.js'
 import { brush } from './brush.js'
+import { cloth } from './loom.js'
 import { depth } from './depth.js'
 
 const element = (tag,cls='')=>{
@@ -36,7 +37,7 @@ export function publication(book,id) {
   const cadence=stream(book.pages[0].seed^0xad53)
   const swing=cadence()**2*.32, stress=cadence(), echo=cadence()
   const plates=[]
-  const print=book.embossed ? depth : brush
+  const print=book.threaded ? cloth : book.embossed ? depth : brush
   const substrate=stream(book.pages[0].seed^0x9aca)
   const band=substrate(), grounding=substrate(), grain=substrate()
   if (band>.39) {
@@ -134,90 +135,159 @@ export function publication(book,id) {
   if (voice<.32) main.classList.add('recital')
   if (isolate<.45) main.classList.add('index')
   const sentences=[...paragraph(0).children]
-  const pieces=[]
-  while (sentences.length) {
-    const count=Math.min(sentences.length,(vertical ? 3 : 1)+Math.floor(shape()*density*sentences.length))
-    const part=element('p')
-    part.style.setProperty('--pitch',`${1+sheet()**2*.91}em`)
-    part.append(...sentences.splice(0,count))
-    part.style.setProperty('--stagger',`${swing*7}em`)
-    pieces.push(part)
-  }
-  fragments.push(pieces.shift())
-  for (const piece of pieces) {
-    if (piece.children.length===1 && shape()<stress) {
-      piece.classList.add('exclamation')
-      piece.style.setProperty('--scale',`${2+5*shape()}vw`)
-    }
-    fragments.push(piece)
-  }
-  // A term is cited at its full display size in some manuscripts. Others
-  // print its response beside it, or let the paragraph stand alone.
-  for (const {subject} of articles) {
-    if (sheet()<intrusion*.67) {
-      const excerpt=element('blockquote')
-      const w=2+shape()*6
-      excerpt.style.setProperty('--scale',`${w}vw`)
-      excerpt.append(link(subject,'headline',word(subject,160,shape()<.5 ? book.ink : book.foil,sheet()<.23)))
-      if (shape()<density) excerpt.append(word(48+book.pages[subject].use,64,book.ink,false))
-      fragments.splice(Math.floor(shape()*(fragments.length+1)),0,excerpt)
-    }
-  }
-  const motifs=Math.floor(platesPerLine*4+shape()*.9)
-  for (let i=0;i<motifs;i++) {
-    const plate=setPrint(i ? links[i%links.length] : id,'front',9+shape()*38)
-    fragments.splice(Math.floor(shape()*(fragments.length+1)),0,plate)
-  }
   const spanName=upright ? span(2+4*slope) : span(5+7*sheet())
   title.style.setProperty('--size',`${upright ? 5+6*book.bend : spanName*(1+sheet())}vw`)
-  const firstText=fragments.find(item=>item.matches('p'))
-  if (fragments.length<4 || !motifs && intrusion<.48) {
-    // The title belongs to a phrase rather than leading a whole sheet.
-    const line=element('div','initial')
-    const first=firstText.firstElementChild
-    const tail=element('p')
-    tail.append(first)
-    line.append(...(side ? [title,tail] : [tail,title]))
-    fragments.unshift(line)
-  } else {
-    const place=widthBias<.31 ? 0 : 1+Math.floor(sheet()*Math.min(3,fragments.length))
-    fragments.splice(place,0,title)
-  }
-  const reading=fragments.filter(item=>item.tagName!=='P' || item.childElementCount)
-  const total=reading.reduce((n,item)=>n+item.querySelectorAll('.word').length,0)
-  const entries=Math.max(2,Math.min(5,Math.round(1+Math.sqrt(total)*density)))
-  lead.style.setProperty('--beats',entries)
-  let available=12
-  for (const [j,item] of reading.entries()) {
-    const words=item.querySelectorAll('.word').length
-    let demand=item===title ? spanName : item.matches('figure') ? span(3+shape()*9)
-      : span(Math.sqrt(words)*2.1+shape()*5-density*3)
-    if (item.classList.contains('initial')) demand=12
-    if (!j && item.matches('p')) demand=vertical ? 6 : Math.max(5,demand)
-    if (item===title && j===1 && available>=4) demand=Math.min(available,demand)
-    if (j===0 && item===title) demand=Math.min(7,demand)
-    if (j===1 && reading[0]===title) demand=Math.min(available,demand)
-    if (demand>available) available=12
-    const rest=available-demand
-    const gap=rest>1 && j && shape()<intrusion ? Math.floor(rest*shape()) : 0
-    const fill=rest<3 || shape()<.2
-    const width=fill && item!==title && !(vertical && !j && item.matches('p')) ? available-gap : demand
-    const start=13-available+gap
-    item.style.setProperty('--slot',`${start} / span ${width}`)
-    item.style.setProperty('--raise',`${shape()**2*9}vw`)
-    item.style.setProperty('--offset',`${shape()*22}%`)
-    item.style.alignSelf=j<2 ? 'start' : ['start','center','end'][Math.floor(shape()*3)]
-    if (item.matches('p') && (words<9 || density<.21)) item.classList.add('opening-line')
-    if (voice>.64 && item.matches('p') && j && words>7) {
-      const lines=[...item.children]
-      const amount=lines.length
-      for (const [k,sentence] of lines.entries()) {
-        sentence.style.setProperty('--left',`${Math.round((1+Math.cos((k/amount+slope)*Math.PI))*14)}%`)
-      }
-      item.classList.add('shape')
+  // Derive the opening from the work's use: preserve a reading, compare
+  // transcripts or inspect a woven impression. Each has its own gesture.
+  const column=stream(book.pages[0].seed^0x3157)
+  const edition=column(), rank=column(), align=column(), narrow=column()
+  if (edition<.37) {
+    // Overprint the quoted names on a moving field. The reader can lift
+    // the transcription to inspect the marks below it, even by keyboard.
+    const field=element('div','fabric')
+    const ground=element('figure','field')
+    const canvas=element('canvas','print')
+    ground.append(canvas)
+    plates.push({canvas,subject:id,script:writing(canvas.getContext('2d'),book)})
+    const transcript=element('div','transcript')
+    if (rank<.34) field.classList.add('reverse-side')
+    if (align>.54) field.classList.add('overhang')
+    if (narrow<.45) field.classList.add('full')
+    transcript.append(title)
+    for (const sentence of sentences.splice(0,rank>.7 ? 1 : 2)) {
+      const p=element('p')
+      p.append(sentence)
+      transcript.append(p)
     }
-    lead.append(item)
-    available-=width+gap
+    const lift=element('button','lift')
+    lift.type='button'
+    lift.setAttribute('aria-label','Inspect impression')
+    lift.setAttribute('aria-pressed','false')
+    lift.append(word(48+page.use,56,book.ink,false))
+    lift.onclick=()=>lift.setAttribute('aria-pressed',String(field.classList.toggle('lifted')))
+    field.style.setProperty('--angle',`${Math.round(align*340)}deg`)
+    field.append(ground,transcript,lift)
+    lead.append(field)
+    if (sentences.length) {
+      const lower=element('p')
+      lower.append(...sentences)
+      lower.style.setProperty('--slot',side ? '2 / span 7' : '5 / span 8')
+      lead.append(lower)
+    }
+    main.classList.add('facsimile')
+  } else if (edition<.67) {
+    // A polyglot gloss sets a single term in the gutter. Readings are
+    // grouped by how the cited author treats that term, not page order.
+    const variants=element('div','variants')
+    if (align>.5) variants.classList.add('interleaved')
+    variants.style.setProperty('--width',`${2+Math.floor(narrow*3)}`)
+    const first=element('div','term')
+    first.append(title)
+    const other=element('div','interpretations')
+    const cited=new Set()
+    for (const sentence of sentences) {
+      const subject=Number(sentence.querySelector('a')?.dataset.target)
+      const p=element('p')
+      p.append(sentence)
+      if (links.includes(subject) && !cited.has(subject)) {
+        const name=link(subject,'headline',word(subject,112,book.foil,false))
+        name.style.fontSize=`${2+book.pages[subject].axis*5}vw`
+        other.append(name)
+        cited.add(subject)
+      }
+      if (shape()<rank*.5 && first.children.length<3 && other.children.length) first.append(p)
+      else other.append(p)
+    }
+    if (rank<.58) first.append(setPrint(id,'front',16+rank*31))
+    variants.append(...(side ? [first,other] : [other,first]))
+    const share=Math.round(31+narrow*23)
+    variants.style.setProperty('--balance',side ? `${share}fr ${100-share}fr` : `${100-share}fr ${share}fr`)
+    lead.append(variants)
+    main.classList.add('glossary')
+  } else {
+    const pieces=[]
+    while (sentences.length) {
+      const count=Math.min(sentences.length,(vertical ? 3 : 1)+Math.floor(shape()*density*sentences.length))
+      const part=element('p')
+      part.style.setProperty('--pitch',`${1+sheet()**2*.91}em`)
+      part.append(...sentences.splice(0,count))
+      part.style.setProperty('--stagger',`${swing*7}em`)
+      pieces.push(part)
+    }
+    fragments.push(pieces.shift())
+    for (const piece of pieces) {
+      if (piece.children.length===1 && shape()<stress) {
+        piece.classList.add('exclamation')
+        piece.style.setProperty('--scale',`${2+5*shape()}vw`)
+      }
+      fragments.push(piece)
+    }
+    // A term is cited at its full display size in some manuscripts. Others
+    // print its response beside it, or let the paragraph stand alone.
+    for (const {subject} of articles) {
+      if (sheet()<intrusion*.67) {
+        const excerpt=element('blockquote')
+        const w=2+shape()*6
+        excerpt.style.setProperty('--scale',`${w}vw`)
+        excerpt.append(link(subject,'headline',word(subject,160,shape()<.5 ? book.ink : book.foil,sheet()<.23)))
+        if (shape()<density) excerpt.append(word(48+book.pages[subject].use,64,book.ink,false))
+        fragments.splice(Math.floor(shape()*(fragments.length+1)),0,excerpt)
+      }
+    }
+    const motifs=Math.floor(platesPerLine*4+shape()*.9)
+    for (let i=0;i<motifs;i++) {
+      const plate=setPrint(i ? links[i%links.length] : id,'front',9+shape()*38)
+      fragments.splice(Math.floor(shape()*(fragments.length+1)),0,plate)
+    }
+    const firstText=fragments.find(item=>item.matches('p'))
+    if (fragments.length<4 || !motifs && intrusion<.48) {
+      // The title belongs to a phrase rather than leading a whole sheet.
+      const line=element('div','initial')
+      const first=firstText.firstElementChild
+      const tail=element('p')
+      tail.append(first)
+      line.append(...(side ? [title,tail] : [tail,title]))
+      fragments.unshift(line)
+    } else {
+      const place=widthBias<.31 ? 0 : 1+Math.floor(sheet()*Math.min(3,fragments.length))
+      fragments.splice(place,0,title)
+    }
+    const reading=fragments.filter(item=>item.tagName!=='P' || item.childElementCount)
+    const total=reading.reduce((n,item)=>n+item.querySelectorAll('.word').length,0)
+    const entries=Math.max(2,Math.min(5,Math.round(1+Math.sqrt(total)*density)))
+    lead.style.setProperty('--beats',entries)
+    let available=12
+    for (const [j,item] of reading.entries()) {
+      const words=item.querySelectorAll('.word').length
+      let demand=item===title ? spanName : item.matches('figure') ? span(3+shape()*9)
+        : span(Math.sqrt(words)*2.1+shape()*5-density*3)
+      if (item.classList.contains('initial')) demand=12
+      if (!j && item.matches('p')) demand=vertical ? 6 : Math.max(5,demand)
+      if (item===title && j===1 && available>=4) demand=Math.min(available,demand)
+      if (j===0 && item===title) demand=Math.min(7,demand)
+      if (j===1 && reading[0]===title) demand=Math.min(available,demand)
+      if (demand>available) available=12
+      const rest=available-demand
+      const gap=rest>1 && j && shape()<intrusion ? Math.floor(rest*shape()) : 0
+      const fill=rest<3 || shape()<.2
+      const width=fill && item!==title && !(vertical && !j && item.matches('p')) ? available-gap : demand
+      const start=13-available+gap
+      item.style.setProperty('--slot',`${start} / span ${width}`)
+      item.style.setProperty('--raise',`${shape()**2*9}vw`)
+      item.style.setProperty('--offset',`${shape()*22}%`)
+      item.style.alignSelf=j<2 ? 'start' : ['start','center','end'][Math.floor(shape()*3)]
+      if (item.matches('p') && (words<9 || density<.21)) item.classList.add('opening-line')
+      if (voice>.64 && item.matches('p') && j && words>7) {
+        const lines=[...item.children]
+        const amount=lines.length
+        for (const [k,sentence] of lines.entries()) {
+          sentence.style.setProperty('--left',`${Math.round((1+Math.cos((k/amount+slope)*Math.PI))*14)}%`)
+        }
+        item.classList.add('shape')
+      }
+      lead.append(item)
+      available-=width+gap
+    }
   }
   main.append(lead)
   // The reader can unfold an alternative reading without leaving the work.
@@ -293,7 +363,7 @@ export function publication(book,id) {
   function paint(time,mouse) {
     for(const {canvas,subject,script} of plates) {
       const rect=canvas.getBoundingClientRect()
-      if (rect.bottom<0 || rect.top>innerHeight || !rect.width) continue
+      if (rect.bottom<0 || rect.top>innerHeight || !rect.width || !rect.height) continue
       const w=rect.width,h=rect.height
       const ratio=Math.min(2,devicePixelRatio,2400/Math.max(w,h))
       if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
