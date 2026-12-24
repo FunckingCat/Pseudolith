@@ -151,8 +151,19 @@ function foundry(book) {
     }
     return edge
   }
+  const upright=r(), twist=r()*Math.PI*.74
   function cast(mask) {
     const outline=boundaries(mask,X,Y).map(carve)
+    // Hinges are part of the die, not a rotation of the finished page.
+    // A punch may swing open while the other parts keep their alignment.
+    for (const [j,line] of outline.entries()) {
+      if ((mask>>(j%12)&3)*.26<=upright) continue
+      const [a,b]=line[0], k=(mask>>j&1) ? twist : -twist
+      for (const p of line) {
+        const x=p[0]-a,y=p[1]-b
+        p[0]=a+x*cos(k)-y*sin(k);p[1]=b+y*cos(k)+x*sin(k)
+      }
+    }
     const all=outline.flat(),xx=all.map(p=>p[0]),yy=all.map(p=>p[1])
     const lo=min(...xx),top=min(...yy),w=max(...xx)-lo,h=max(...yy)-top
     const cap=1-height*((mask%7)/6),off=baseline*(1-cap)

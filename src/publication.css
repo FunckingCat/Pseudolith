@@ -99,3 +99,26 @@ summary::-webkit-details-marker{display:none}
 summary:before{content:'';width:.55em;height:.55em;border-bottom:2px solid;border-right:2px solid;transform:rotate(45deg)}
 details[open] summary:before{transform:rotate(225deg)}
 details p{margin-block:2em;padding-inline-start:6%;border-inline-start:1px solid}
+.initial{display:flex;align-items:flex-start;justify-content:space-between;gap:4vw}
+.initial h1{max-width:62%}
+.initial p{flex:1;align-self:center}
+.recital .lead{row-gap:clamp(22px,var(--air),100px)}
+.recital .lead p{justify-content:space-between}
+.citations{display:flex;gap:1em;align-items:baseline;flex-wrap:wrap;font-size:clamp(22px,3vw,60px);padding-block:1.6em}
+.citations a:nth-child(even){font-size:.65em}
+.index .lead blockquote{margin-block:0;align-items:start}
+.index .lead>p{margin-inline-end:var(--offset)}
+.index .lead figure{align-self:center}
+.lead>p.shape:not(.columns p){display:grid;grid-template-columns:1fr}
+.lead p.shape .sentence{display:flex;flex-wrap:wrap;align-items:center;margin-inline-start:var(--left);gap:.2em var(--gap)}
+@media(min-width:1050px){
+  .index .body section{max-width:calc((105% - 3vw) - var(--air))}
+  .index .body section:nth-child(odd){margin-inline-start:auto}
+  .recital:not(.columns) .lead .opening-line{font-size:clamp(20px,calc(10vw / var(--beats)),72px)}
+}
+@media(max-width:740px){
+  .initial{flex-wrap:wrap}
+  .initial>*{flex-basis:100%}
+  .initial h1{max-width:100%}
+  .index .lead>p{margin:0}
+}

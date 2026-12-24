@@ -126,6 +126,13 @@ export function publication(book,id) {
   const density=sheet(), intrusion=sheet(), platesPerLine=sheet()**2
   const span=s=>Math.min(12,Math.max(3,Math.round(s)))
   const fragments=[]
+  const sequence=stream(book.pages[0].seed^0xcf78)
+  const voice=sequence(), widthBias=sequence(), isolate=sequence()
+  // In a concordance, an inflected term brings all its occurrences to the
+  // foreground. Other manuscripts reserve the same contrast for quotations.
+  const annotate=intrusion+stress>.95
+  if (voice<.32) main.classList.add('recital')
+  if (isolate<.45) main.classList.add('index')
   const sentences=[...paragraph(0).children]
   const pieces=[]
   while (sentences.length) {
@@ -163,36 +170,57 @@ export function publication(book,id) {
   }
   const spanName=upright ? span(2+4*slope) : span(5+7*sheet())
   title.style.setProperty('--size',`${upright ? 5+6*book.bend : spanName*(1+sheet())}vw`)
-  fragments.splice(Math.floor(sheet()*Math.min(3,fragments.length+1)),0,title)
-  // Keep the first citation and the name within reach of each other.
-  const start=fragments.indexOf(title)
-  if (start>1 && fragments[0].matches('p')) {
-    fragments.splice(start,1)
-    fragments.unshift(title)
+  const firstText=fragments.find(item=>item.matches('p'))
+  if (fragments.length<4 || !motifs && intrusion<.48) {
+    // The title belongs to a phrase rather than leading a whole sheet.
+    const line=element('div','initial')
+    const first=firstText.firstElementChild
+    const tail=element('p')
+    tail.append(first)
+    line.append(...(side ? [title,tail] : [tail,title]))
+    fragments.unshift(line)
+  } else {
+    const place=widthBias<.31 ? 0 : 1+Math.floor(sheet()*Math.min(3,fragments.length))
+    fragments.splice(place,0,title)
   }
+  const reading=fragments.filter(item=>item.tagName!=='P' || item.childElementCount)
+  const total=reading.reduce((n,item)=>n+item.querySelectorAll('.word').length,0)
+  const entries=Math.max(2,Math.min(5,Math.round(1+Math.sqrt(total)*density)))
+  lead.style.setProperty('--beats',entries)
   let available=12
-  for (const [j,item] of fragments.entries()) {
+  for (const [j,item] of reading.entries()) {
     const words=item.querySelectorAll('.word').length
     let demand=item===title ? spanName : item.matches('figure') ? span(3+shape()*9)
       : span(Math.sqrt(words)*2.1+shape()*5-density*3)
-    if (!j && item.matches('p')) demand=vertical ? 6 : Math.max(6,demand)
+    if (item.classList.contains('initial')) demand=12
+    if (!j && item.matches('p')) demand=vertical ? 6 : Math.max(5,demand)
     if (item===title && j===1 && available>=4) demand=Math.min(available,demand)
+    if (j===0 && item===title) demand=Math.min(7,demand)
+    if (j===1 && reading[0]===title) demand=Math.min(available,demand)
     if (demand>available) available=12
     const rest=available-demand
     const gap=rest>1 && j && shape()<intrusion ? Math.floor(rest*shape()) : 0
     const fill=rest<3 || shape()<.2
-    const width=fill && !(vertical && !j && item.matches('p')) ? available-gap : demand
+    const width=fill && item!==title && !(vertical && !j && item.matches('p')) ? available-gap : demand
     const start=13-available+gap
     item.style.setProperty('--slot',`${start} / span ${width}`)
     item.style.setProperty('--raise',`${shape()**2*9}vw`)
+    item.style.setProperty('--offset',`${shape()*22}%`)
     item.style.alignSelf=j<2 ? 'start' : ['start','center','end'][Math.floor(shape()*3)]
     if (item.matches('p') && (words<9 || density<.21)) item.classList.add('opening-line')
+    if (voice>.64 && item.matches('p') && j && words>7) {
+      const lines=[...item.children]
+      const amount=lines.length
+      for (const [k,sentence] of lines.entries()) {
+        sentence.style.setProperty('--left',`${Math.round((1+Math.cos((k/amount+slope)*Math.PI))*14)}%`)
+      }
+      item.classList.add('shape')
+    }
     lead.append(item)
     available-=width+gap
   }
   main.append(lead)
   // The reader can unfold an alternative reading without leaving the work.
-  const annotate=intrusion+stress>.95
   let n=1
   const body=element('article','body')
   if (stress<.26) body.classList.add('interlinear')
@@ -246,6 +274,17 @@ export function publication(book,id) {
         }
         entry.append(item)
       }
+    }
+    if (voice<.32 && !vertical) {
+      const quotations=element('div','citations')
+      const references=new Set()
+      for (const a of entry.querySelectorAll('p .citation')) {
+        if (references.has(a.href)) continue
+        references.add(a.href)
+        const address=Number(a.dataset.target)
+        quotations.append(link(address,'headline',word(address,112,book.foil,false)))
+      }
+      entry.append(quotations)
     }
     body.append(entry)
   }

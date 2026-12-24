@@ -165,6 +165,22 @@ export function writing(c,book) {
   const {rtl,orbit,bend}=book
   const tool=book.punched ? stamps(book) : alphabet(book)
   const strides=[5,13,19,27], cache=[]
+  const s=stream(book.pages[0].seed^0x45b2)
+  const compact=s(), register=s(), weight=s()*.17
+  // A named root can carry its inflections above or below the syllable.
+  // Enclitics share a cell; the root remains at the full writing size.
+  function clusters(stem,count,small) {
+    const syllables=[]
+    for (let i=0;i<count;) {
+      const a=type(stem[i]??i,small)
+      const pair=i>0 && i+1<count && (compact<.26 || stem[i]>=48)
+      const b=pair ? type(stem[i+1]??i+1,small) : null
+      const width=b ? max(a.width,b.width)*.79 : a.width
+      syllables.push({a,b,width})
+      i+=pair ? 2 : 1
+    }
+    return rtl ? syllables.reverse() : syllables
+  }
   function type(id,small=false) {
     if (book.punched) return tool.type(id)
     const n=(id*strides[floor(orbit*4)]+floor(bend*64))&63
@@ -183,6 +199,21 @@ export function writing(c,book) {
   }
   function word(id,x,y,size,color,count=4,limit=count*size,ctx=c) {
     const stem=book.vocabulary[id&63]
+    if (compact<.43 && !tool.ligature) {
+      const unit=clusters(stem,count,size<=52)
+      const gap=.09+weight+1/size
+      const length=unit.reduce((n,cell)=>n+cell.width+gap,-gap)
+      const em=min(size,limit/length)
+      if (color) for (const {a,b,width} of unit) {
+        if (b) {
+          const d=.32+.27*register
+          draw(ctx,a,x,y-(1-d)*em*.5,width*em,em*(d-.04),color)
+          draw(ctx,b,x,y+d*em*.5,width*em,em*(.96-d),color)
+        } else draw(ctx,a,x,y,width*em,em,color)
+        x+=em*(width+gap)
+      }
+      return length*em
+    }
     const run=[]
     let units=0
     for(let k=0;k<count;k++) {
