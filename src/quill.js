@@ -87,6 +87,7 @@ export function eye(c,book,sign,child,outward,active) {
   c.moveTo(-tip,0)
   c.quadraticCurveTo(0,-reach,tip,0)
   c.quadraticCurveTo(0,reach,-tip,0)
+  c.closePath()
   c.fillStyle = ground
   c.fill()
   c.strokeStyle = glyph
