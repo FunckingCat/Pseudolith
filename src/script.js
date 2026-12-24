@@ -126,22 +126,6 @@ export function writing(c,book) {
     return index(stem[i] ?? (id+strides[i%4]*i)&63)
   }
 
-  function arc(id,cx,cy,rx,ry,size,color,count) {
-    // Leave room for the corners of a rotated glyph, including its diacritic.
-    const top = cy+ry*Math.min(...opening(id).map(([,y])=>y))
-    const gap = Math.max(6,size*.19)
-    const em = Math.min(size,(top-2*gap)/1.82)
-    for (let j=0;j<count;j++) {
-      const a = (j-(count-1)/2)*em*1.23/rx
-      const rise = .32*em*Math.cos(Math.PI*(j/(count-1)-.5))
-      c.save()
-      c.translate(cx+rx*Math.sin(a),top-gap-em*.71-rise)
-      c.rotate(a*.55)
-      draw(letter(id,j),0,0,em,em,color)
-      c.restore()
-    }
-  }
-
   function word(id,x,y,size,color,count=4,limit=count*size) {
     const run = []
     let advance = 0
@@ -191,5 +175,5 @@ export function writing(c,book) {
     }
     return outline
   }
-  return {sign,word,opening,arc}
+  return {sign,word,opening}
 }

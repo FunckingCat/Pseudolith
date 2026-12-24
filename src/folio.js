@@ -1,12 +1,10 @@
-import { works } from './works.js'
+import { exposure } from './exposure.js'
 import { concordance } from './concordance.js'
 import { publication } from './publication.js'
 import { settlement, stations } from './settlement.js'
 import { procession } from './procession.js'
 import { passages,branches,bridge } from './passage.js'
 import { writing } from './script.js'
-import { nacre } from './nacre.js'
-import { strata } from './strata.js'
 
 const {PI,sin,cos,min,max,hypot,atan2} = Math
 
@@ -19,16 +17,7 @@ export function folio(c,book) {
   const previews = new Map()
   const paths = pages.map(passages)
   const stops = new Map()
-  // A world has one material; crossing a link never swaps between the old
-  // relief and shell generators. A live site alternates plants and dispatches.
-  const form = id => {
-    const page=pages[id]
-    const live=page.depth ? page.use%2===0 : book.imprint%3!==1
-    return live ? works : book.printed ? strata : nacre
-  }
   function specimen(id,x,y,w,h,t,phase,thumbnail=false) {
-    const page = pages[id]
-    page.cut ??= opening(id)
     c.save()
     c.translate(x,y)
     if (thumbnail) {
@@ -36,12 +25,12 @@ export function folio(c,book) {
         const tile=document.createElement('canvas')
         tile.width=tile.height=320
         const ctx=tile.getContext('2d')
-        form(id)(ctx,book,id,320,320,0,0,writing(ctx,book))
+        exposure(ctx,book,id,320,320,0,0,writing(ctx,book))
         previews.set(id,tile)
       }
       const side=min(w,h)
       c.drawImage(previews.get(id),(w-side)/2,(h-side)/2,side,side)
-    } else form(id)(c,book,id,w,h,t,phase,script)
+    } else exposure(c,book,id,w,h,t,phase,script)
     c.restore()
   }
 

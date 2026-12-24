@@ -53,12 +53,12 @@ export function compose(phrase) {
   const pen = r(), bend = r(), spread = r(), orbit = r()
   const ribs = 2 + int(4), step = .06+r()*.21, lean = (r()-.5)*.54
   const alphabet = Array.from({length: 32}, () => letter(r, ribs, step, lean))
-  const hue = int(360), warm = r() < .5 ? -1 : 1
-  const dark = pen < .25 ? r() < .22 : pen < .54 ? r() < .77 : r() < .51
+  const hue = 172+int(137), warm = r() < .5 ? -1 : 1
+  const dark = r() < .72
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
   const pigments = stream(key^0x49772)
   const chroma = pigments()
-  const paper = color(0, 9+int(35)+chroma*30, dark ? 4+int(8)+chroma*8 : 80+int(13)+chroma*5)
+  const paper = color(0, 8+int(35)+chroma*13, dark ? 2+int(6)+chroma*4 : 81+int(12)+chroma*3)
   const ink = color(9+pigments()*64, 15+int(50), dark ? 89+pigments()*8 : 5+pigments()*9)
   const dye = color(50+int(85)+110*pigments(), 70+int(16)+pigments()*14, dark ? 57+int(19) : 34+int(14))
   const foil = color(-32+int(80)+230*pigments(), 40+int(50), dark ? 50 : 58)
@@ -113,7 +113,7 @@ export function compose(phrase) {
   const cadence = 3+Math.floor(pigments()*6)
   const binding = (Math.floor(pigments()*5)+imprint)%5
   const haze = color(65,49,dark ? 36 : 64)
-  const vapour = color(-38,53,35), flare = color(5,70,82), signal = color(149,100,64)
+  const signal = color(157,100,dark ? 84 : 30)
   // Every branch develops a chosen arm of the preceding inscription. The
   // material, proportions and direction pass down through the district.
   for (const [id,page] of pages.entries()) {
@@ -160,6 +160,6 @@ export function compose(phrase) {
     }
     return letters
   })
-  return {version:15, levels, vapour, flare, signal, printed, hand, imprint, haze, binding, cadence, vocabulary,
+  return {version:16, levels, signal, printed, hand, imprint, haze, binding, cadence, vocabulary,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }
