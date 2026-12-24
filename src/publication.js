@@ -31,7 +31,9 @@ export function publication(book,id) {
   main.style.setProperty('--line',`${1.2+book.orbit*.94}em`)
   main.style.setProperty('--gap',`${.27+.54*book.spread}em`)
   main.style.setProperty('--air',`${3+8*book.pen}vw`)
-  main.style.setProperty('--type',`clamp(16px,${1.21+book.bend*.65}vw,27px)`)
+  main.style.setProperty('--type',`clamp(18px,${1.35+book.bend*.78}vw,28px)`)
+  const cadence=stream(book.pages[0].seed^0xad53)
+  const swing=cadence()**2*.32, stress=cadence(), echo=cadence()
   const plates=[]
 
   function word(token,size=36,color=book.ink,down=vertical) {
@@ -68,8 +70,10 @@ export function publication(book,id) {
       if (token.stop) run.classList.add('stop')
       if (!sentence) {
         sentence=element('span','sentence')
+        if (stress>.56) sentence.style.setProperty('--weight',`${.95+shape()*.63}em`)
         p.append(sentence)
       }
+      if (target===topic && echo>.48) run.classList.add('refrain')
       sentence.append(run)
       if (token.stop) sentence=null
     }
@@ -109,18 +113,38 @@ export function publication(book,id) {
   const front=setPrint(id,'front',29+25*r()+12*slope)
   const first=page.direction>0
   title.style.setProperty('--size',`${upright ? 6+5*book.bend : 8+9*slope}vw`)
-  // Some imprints are read through a transparent title, others have no
-  // separate frontispiece: the first illustration is set within the text.
-  const register=stream(book.pages[0].seed^0xe192)()
-  if (register<.27) {
-    const veil=element('div','veil')
-    veil.append(front,title)
-    lead.append(veil,intro)
-    lead.classList.add('flood')
-  } else if (register<.46) {
+  // Split the opening paragraph at its natural pauses. Some traditions
+  // read the title between phrases, others annotate the first invocation
+  // with an illustration or start the article before the title.
+  const phrases=[...intro.firstChild.children]
+  const splice=(start,end)=>{
+    const group=element('p')
+    group.style.setProperty('--stagger',`${.4+swing*9}em`)
+    group.append(...phrases.slice(start,end))
+    return group
+  }
+  const cutAt=f=>vertical ? Math.max(2,Math.min(phrases.length-2,Math.round(phrases.length*f)))
+    : 1+Math.floor((phrases.length-1)*f)
+  if (stress<.58 && phrases.length>=3) {
+    const at=cutAt(page.axis)
+    const initial=splice(0,at),after=splice(at)
+    if (side) {
+      const stanza=element('div','stanza')
+      stanza.append(initial,title,after)
+      if (!vertical) initial.style.setProperty('--indent',`${swing*100}%`)
+      lead.append(pair(stanza,front,.45+book.orbit*.22,first))
+    } else {
+      const firstPart=pair(initial,title,upright ? .69 : cut,first)
+      lead.append(firstPart,pair(after,front,.27+.4*slope,!first))
+    }
+  } else if (echo<.36) {
     lead.classList.add('rubric')
-    intro.prepend(front)
-    lead.append(title,intro)
+    const at=cutAt(shape())
+    const left=splice(0,at),right=splice(at)
+    if (upright) lead.append(pair(title,left,.28,side))
+    else lead.append(title,left)
+    intro.replaceChildren(front,right)
+    lead.append(intro)
   } else if (upright) {
     const column=pair(title,front,.17+book.pen*.11,side)
     column.classList.add('upright')
@@ -140,6 +164,7 @@ export function publication(book,id) {
   main.append(lead)
   let n=1
   const body=element('article','body')
+  if (stress<.26) body.classList.add('interlinear')
   const hang=r(), setting=r()
   const marginal=script.strokes(id).length>2 && r()<.65
   for (const {subject,paragraphs,inset,plate} of articles) {
@@ -156,18 +181,24 @@ export function publication(book,id) {
     const measure=.28+tilt*.23
     const flip=side!==(tilt<.48)
     if (inset || plate) {
-      const image=setPrint(subject,inset ? 'inset' : 'spread',20+shape()*34)
-      if (inset) reading[0]=pair(image,reading[0],measure,flip)
+      const image=setPrint(subject,inset ? 'inset' : 'spread',16+shape()*36)
+      if (echo>.71 && reading.length>1) {
+        const parallel=element('div','opening')
+        parallel.append(...reading.splice(0,2))
+        reading.unshift(pair(image,parallel,measure,flip))
+      } else if (inset) reading[0]=pair(image,reading[0],measure,flip)
       else reading.splice(Math.floor(shape()*reading.length),0,image)
     }
-    if (hang<.25 || setting<.38 && !inset) {
+    if ((hang<.25 || setting<.38 && !inset) && !reading[0].matches('.pair')) {
       const text=reading.shift()
       entry.append(pair(heading,text,hang<.25 ? .18 : measure,side))
     } else entry.append(heading)
     while (reading.length) {
       const item=reading.shift()
       if (reading.length && item.matches('p') && reading[0].matches('p') && shape()<setting) {
-        entry.append(pair(item,reading.shift(),.4+.22*tilt,flip))
+        const companion=reading.shift()
+        if (stress>.62 && !vertical) companion.classList.add('comment')
+        entry.append(pair(item,companion,.3+.44*tilt,flip))
       } else {
         if (item.matches('p')) {
           item.style.setProperty('--indent',`${Math.round(35*shape())}%`)

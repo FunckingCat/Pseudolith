@@ -105,7 +105,7 @@ function openImpression(link,next,seed) {
   for (const node of main.querySelectorAll('.front figcaption,.back,.body')) {
     node.animate([{opacity:0},{opacity:0,offset:.61},{opacity:1}],timing)
   }
-  for (const word of main.querySelectorAll('.intro .sentence>*')) {
+  for (const word of main.querySelectorAll('.lead .sentence>*')) {
     const rect=word.getBoundingClientRect()
     if (rect.y>innerHeight) continue
     const delay=wet ? .49+.3*Math.hypot(rect.x-cx,rect.y-cy)/Math.hypot(innerWidth,innerHeight)

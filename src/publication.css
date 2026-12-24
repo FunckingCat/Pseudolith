@@ -12,8 +12,8 @@ a:focus-visible{outline:2px solid var(--foil);outline-offset:3px}
 .headline:after{bottom:0;height:max(2px,.039em)}
 a:has(.down):after{inset:0 auto 0 calc(50% - .7em);height:auto;width:2px;transform:none}
 a:hover .word,a:focus-visible .word{filter:drop-shadow(.05em .07em .065em var(--dye))}
-.back{font-size:clamp(16px,1.52vw,27px);gap:.8em;margin-bottom:3vw}
-.back:before{content:'';width:.58em;height:.58em;border-left:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+.back{border-block-end:2px solid var(--dye);font-size:clamp(16px,1.52vw,27px);gap:.8em;margin-bottom:3vw}
+.back:before{content:'';width:.58em;height:.58em;border-left:3px solid;border-bottom:3px solid;transform:rotate(45deg)}
 .image{display:block;position:relative;height:clamp(245px,var(--extent),870px)}
 .print{display:block;width:100%;height:100%;mask-image:radial-gradient(ellipse farthest-side,#000 79%,transparent)}
 figcaption{display:flex;align-items:center;gap:1em;font-size:clamp(14px,1.1vw,25px)}
@@ -52,13 +52,18 @@ section>p{margin-inline:var(--indent) var(--tail)}
   .intro{font-size:16px}
   .verse .sentence:nth-child(even){margin-inline-start:1.4em}
 }
-.veil{display:grid;align-items:center;margin-inline:calc(-1 * var(--pad))}
-.veil>*{grid-area:1/1}
-.veil .front .image{height:clamp(360px,55vw,850px)}
-.veil h1{z-index:1;pointer-events:none;padding-inline:var(--pad);font-size:min(19vw,265px);filter:drop-shadow(0 1px 5px var(--paper))}
-.veil .down{width:min(12vw,145px)}
-.veil figcaption{margin-inline:var(--pad)}
-.flood .intro{margin-inline:10vw}
+.stanza{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(22px,3vw,80px)}
+.stanza p:first-child{margin-inline-start:var(--indent)}
+.stanza h1{justify-self:center;max-width:100%}
+.sentence>*{font-size:var(--weight,1em)}
+.sentence .refrain{font-size:1.55em}
+.comment{font-size:.92em;align-self:start;margin-top:3em}
+.interlinear section:nth-of-type(even){margin-inline-start:13%}
+.interlinear section:nth-of-type(odd){margin-inline-end:13%}
+@media(max-width:740px){
+  .interlinear section:nth-of-type(n){margin-inline:0}
+  .stanza .down{width:9vw}
+}
 .rubric h1{justify-self:center;max-width:100%}
 .rubric h1 .down{width:7vw}
 .rubric .front{float:inline-end;width:36%;margin-inline-start:5vw}
@@ -69,6 +74,11 @@ section aside p{font-size:.92em}
   .rubric .front{width:62%;margin:0 auto 1em;float:none}
   .rubric .image{height:42vw}
   section aside{margin-inline:9% 0;padding-inline-start:1.2em}
-  .flood .intro{margin:0}
 }
 .arriving{position:fixed;inset:0;pointer-events:none;background:var(--paper);z-index:2;overflow:clip}
+@media(max-height:500px){
+  main{padding-block:14px}
+  h1{font-size:min(12vw,18vh)}
+  .columns .lead .sentence{padding-top:0}
+  .lead .pair{align-items:start}
+}

@@ -34,6 +34,8 @@ export function passage(book,id,paragraph,topic) {
   const focus=topic??id, names=[focus]
   const others=page.links.filter(j=>j!==focus)
   while (others.length) names.push(...others.splice(Math.floor(r()*others.length),1))
+  // Lead with a cited title so even a short first column offers a reading.
+  if (topic===undefined) names.push(names.shift())
   // A section returns to its heading after one or two other works.
   const required=focus===id ? names.length : 3+Math.floor(r()*2)
   if (focus!==id) {
@@ -46,7 +48,7 @@ export function passage(book,id,paragraph,topic) {
   // Reserve room for every citation in the lead. Once the list is spent,
   // even a final nine-word clause starting at word 35 fits in 43 words.
   const limit=Math.min(9,Math.floor(43/required))
-  let S=focus===id ? page.parent??page.links[0] : id
+  let S=id
   for (let i=0;i<required || tokens.length<goal;i++) {
     const N=names[i%names.length], work=pages[N]
     const Q=work.parent!==S && work.parent!==undefined ? work.parent : work.links[Math.floor(r()*work.links.length)]

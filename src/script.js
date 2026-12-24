@@ -9,9 +9,11 @@ function alphabet(book) {
   const r=stream(seed)
   const ruled=r(), wheel=r(), bind=r(), run=r(), split=r(), size=.29+.42*r()
   const steps=2+floor(3*r()), tilt=r()*PI, xHeight=.45+.55*r()
-  const tension=r()**1.8*.92, nib=3.1+r()**1.6*7
+  const tension=r()**1.8*.92, nib=4.4+r()**1.6*4.1
   const angle=PI*r(), contrast=r(), swell=r(), cut=r(), slant=(r()-.5)*.81
-  const width=.53+r()*.68
+  const width=.59+r()*.61
+  const ligature=r()>.71, cell=r(), breakAt=r(), pivot=r()
+  const baseline=.19+book.bend*.6
   function root(i) {
     const q=stream(seed+1777*i)
     const count=2+floor(q()*3+book.pen*2)
@@ -21,7 +23,14 @@ function alphabet(book) {
     for (let j=0;j<=count;j++) {
       const a=j/count
       let x=a,y=Math.round(q()*steps)/steps
-      if (wheel>.65) {
+      if (cell<.24) {
+        // A broad nib cuts successively shorter chords across the stem.
+        const level=(j+(i%3)*.33)/(count+.7)
+        x=level
+        const side=i>>(j%4)&1
+        y=(side ? .14 : .86)+.26*(q()-.5)
+        if (j && i%2) points.push([a,y])
+      } else if (wheel>.65) {
         const rad=.5-q()**2*.31
         x=.5+rad*cos(phi+a*sweep);y=.5+rad*sin(phi+a*sweep)
       } else if (ruled>.53) {
@@ -39,27 +48,44 @@ function alphabet(book) {
   function gestures(n) {
     const q=stream(seed^((n+11)*7919))
     const parts=[]
+    const level=.19+size*.7+.093*((n%3)-1)
     for(let i=0;i<2;i++) {
       const index=i ? (n>>3)+8 : n&7
       const root=roots[index]
-      const invert=q()<.5
-      const span=.69+q()*.31
+      // Neighbouring signs may exchange an upper and a lateral radical.
+      // A repeated word keeps its spelling even when the measure changes.
+      const invert=q()<.5, hinge=((n>>i)^(n>>4))&1
+      const span=.61+q()*.39
       const bearing=(1-span)*q()
-      const points=root.map(([x,y])=>{
+      const points=root.map(([x,y],j)=>{
+        if (cell>.66 && i) {
+          x=.12+(.24+.54*pivot)*x
+          y=.5+(y-.5)*.51+sin(j*PI/steps)*.19
+        }
+        if (hinge) [x,y]=[1-y,x]
         if (invert) y=1-y
         y=y*span+bearing
         if (split>.57) [x,y]=[y,x]
-        if (bind<.35) x=i ? size+x*(1-size) : x*size
-        else if (bind<.72) y=i ? size+y*(1-size) : y*size
+        if (bind<.35) x=i ? level+x*(1-level) : x*level
+        else if (bind<.72) y=i ? level+y*(1-level) : y*level
         else if (i) { x=.2+x*.68; y=(n%2 ? .51 : -.06)+y*.55 }
         if (run<.35) [x,y]=[y,1-x]
         return [7+x*86+slant*(.5-y)*68,7+y*86]
       })
-      parts.push({points,weight:i ? .57+q()*.58 : 1})
+      if (breakAt>.68 && points.length>=4) {
+        const k=1+floor(q()*(points.length-2))
+        parts.push({points:points.slice(0,k+1),weight:1})
+        const tail=points.slice(k).map(([x,y])=>[x+7*(n%2 ? -1 : 1),y+9])
+        parts.push({points:tail,weight:.63})
+      } else parts.push({points,weight:i ? .57+q()*.58 : 1})
     }
     if (bind>.8 || q()<book.bend*.35) {
       const a=parts[0].points.at(-1), b=parts[1].points[0]
       parts.push({points:[a,[q()*76+12,12+q()*76],b],weight:.78})
+    }
+    if (ligature) {
+      parts[0].points.unshift([2,100*baseline])
+      parts.at(-1).points.push([98,100*baseline])
     }
     return parts
   }
@@ -67,9 +93,9 @@ function alphabet(book) {
     const drag=abs(cos(angle)*dy-sin(angle)*dx)
     const thin=1-contrast*.94*(1-drag)
     const flow=swell<.3 ? 1 : swell<.65 ? (1-t)*1.58+.08 : .09+1.28*sin(PI*t)**.66
-    return nib*thin*flow
+    return 1.15+(nib-1.15)*thin*flow
   }
-  return {gestures,width,pressure,tension,cut}
+  return {gestures,width,pressure,tension,cut,ligature,baseline}
 }
 
 // Cardinal spline through the brush positions. The exposed centre lines
@@ -101,7 +127,7 @@ function glyph(n,tool,small) {
       const dx=b[0]-a[0], dy=b[1]-a[1], length=hypot(dx,dy)||1
       const t=lengths[i]/lengths.at(-1)
       const load=pressure(t,dx/length,dy/length)*weight
-      const r=small ? 2.3+load*.59 : load
+      const r=(small ? 2.6+load*.51 : load)*(points.length>6 ? .82 : 1)
       return {x,y,X:-dy/length*r,Y:dx/length*r}
     })
   })
@@ -174,6 +200,17 @@ export function writing(c,book) {
       units=max(units,start+width*max(...right))
     }
     const em=min(size,limit/units)
+    if (color && tool.ligature) {
+      ctx.save();ctx.translate(x,y-em*.5);ctx.scale(em,em)
+      ctx.beginPath()
+      for(let i=1;i<run.length;i++) {
+        const a=run[i-1],b=run[i]
+        const [u,v]=a.letter.strokes.at(-1).at(-1),[p,q]=b.letter.strokes[0][0]
+        ctx.moveTo(a.start+u*a.letter.width,v)
+        ctx.quadraticCurveTo(b.start,tool.baseline,b.start+p*b.letter.width,q)
+      }
+      ctx.lineWidth=size>52 ? .039 : .083;ctx.strokeStyle=color;ctx.stroke();ctx.restore()
+    }
     if(color) for(const {letter,start} of run) draw(ctx,letter,x+start*em,y,letter.width*em,em,color)
     return units*em
   }
