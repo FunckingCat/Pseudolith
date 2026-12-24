@@ -8,6 +8,7 @@ export function mobiles(c,book,sign,id,w,h,t,pointer,turn) {
   const {pages,alphabet,pen,bend,orbit,spread,ink,paper,foil,dye,lean} = book
   const {links,seed,tilt,scale,joints} = pages[id]
   const r = stream(seed)
+  const depth = pages[id].depth/book.levels
   const vertical = lean<0
   const width = vertical ? h : w, height = vertical ? w : h
   const unit = Math.min(width,height)
@@ -17,7 +18,7 @@ export function mobiles(c,book,sign,id,w,h,t,pointer,turn) {
   const wind = pointer ? (vertical ? pointer.y : pointer.x)/width : -.5
   const spine = alphabet[id][0]
   const drift = (r()-.5)*.24
-  const multiplier = 1+Math.floor(orbit*4)
+  const multiplier = 1+Math.floor(orbit*4+depth*3)
   const gates = []
   const screen = (x,y) => vertical ? [w-y,x] : [x,y]
   // The reversal travels out from the selected wire, then down its plates.
@@ -36,7 +37,7 @@ export function mobiles(c,book,sign,id,w,h,t,pointer,turn) {
     const length = height*(id ? .26+.32*joint.weight : .24+.52*scale*(.5+.5*cos(wave)))
     const mid = height*(.5+drift+.17*sin(phase+f*7)+(id ? joint.x+(section%2 ? -.15 : .15) : y*.7))
     const first = mid-length/2, last = mid+length/2
-    const rows = 4+Math.floor(height/pitch*.52*r())
+    const rows = 4+Math.floor(height/pitch*(.52+.42*depth)*r())
     const stride = (last-first)/rows
     const force = Math.exp(-65*(wind-f)**2)
     const deflect = z => x+unit*(.15*lean+.09*sin(wave))*z

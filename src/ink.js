@@ -157,11 +157,12 @@ export function studio(c, book) {
   function paint(id,w,h,t,pointer,turn) {
     const page = book.pages[id], r = stream(page.seed)
     const unit = Math.min(w,h)
+    const depth = page.depth/book.levels
     const polar = orbit>.69, columns = !polar && spread>.48
     const n = polar ? page.branches+2 : page.branches
     const angle = page.tilt + t*(polar ? 1.8 : book.lean)
     const cx = w*(.32+.36*r()), cy = h*(.33+.34*r())
-    const reach = unit*(.22+.18*r())
+    const reach = unit*(.22+.18*r())*(1-.46*depth)
     const anchors = []
     if (!turn?.back) {
       c.fillStyle = paper
@@ -177,7 +178,9 @@ export function studio(c, book) {
       const x = polar ? cx+cos(a)*reach : columns ? w*f : cx+w*(r()-.5)*.81*(i ? 1 : 0)
       const y = polar ? cy+sin(a)*reach : !columns && i ? h*f : cy+h*(r()-.5)*.28
       const scale = page.scale * (polar ? .44 : columns ? .55 : i ? .31 : .95)
-      const size = unit*scale*(1+t*(i ? .98 : -.46))
+      // Follow the ancestry of a branch: at depth, the ancestors recede into
+      // the links and the selected letter becomes the dominant impression.
+      const size = unit*scale*(1+t*(i ? .98 : -.46))*(1+depth*(i ? -.55 : polar || columns ? .95 : .18))
       // Independent plates register in order of distance from the pressed seal.
       let pressure = 1
       if (turn) {
@@ -185,7 +188,11 @@ export function studio(c, book) {
         const local = Math.min(1,Math.max(0,turn.time*1.82-.55*distance))
         pressure = turn.back ? local : 1-local
       }
-      const glyph = i ? page.links[(i-1)%page.links.length] : id
+      let glyph = i ? page.links[(i-1)%page.links.length] : id
+      if (i && i<=page.depth) {
+        glyph = id
+        for (let j=0;j<i;j++) glyph = book.pages[glyph].parent
+      }
       const rotation = a + (polar ? Math.PI/2 : book.lean*i)
       c.save()
       c.translate(x,y)

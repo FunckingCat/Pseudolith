@@ -8,6 +8,7 @@ export function rings(c,book,sign,id,w,h,t) {
   const {ink,dye,foil,paper,alphabet,pen,spread,orbit,lean,pages} = book
   const {links,seed,tilt,scale,joints} = pages[id]
   const arms = alphabet[id].slice(1)
+  const depth = pages[id].depth/book.levels
   const wide = w>h
   const total = joints.reduce((sum,j)=>sum+j.weight,0)
   const registration = Math.exp(-115*(t-.5)**2)
@@ -26,7 +27,7 @@ export function rings(c,book,sign,id,w,h,t) {
     const reach = joints.length===1 ? unit*(.57+spread+.34*scale) : unit*(.46+.36*r())
     // Deep, heavily loaded joints compress the orbit across the short axis.
     const squash = id ? .4+.6/(1+joint.weight) : 1
-    const axis = id ? tilt*.52+joint.y+t*lean : 0
+    const axis = id ? tilt*.52+joint.y+t*lean+depth*Math.PI*.72 : 0
     const sx = wide ? 1.16 : squash, sy = wide ? squash : 1.16
     c.save()
     c.translate(cx,cy)
@@ -49,7 +50,7 @@ export function rings(c,book,sign,id,w,h,t) {
 
   function wheel(glyph,rotation,radius,reach,unit,r) {
     const hub = Math.max(12,unit*.06)
-    const step = Math.max(14,unit*(.022+.048*pen))
+    const step = Math.max(14,unit*(.022+.048*pen)*(1+.85*depth))
     const gap = Math.max(34,unit*.076)
     for (const direction of [-1,1]) {
       let edge = radius+direction*gap

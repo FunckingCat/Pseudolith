@@ -103,7 +103,7 @@ async function download(page) {
   const bytes = readFileSync(await file.path())
   const files = unzipSync(bytes)
   const names = Object.keys(files)
-  assert(names.length >= 3 && names.includes('index.html'))
+  assert(names.length >= 16 && names.length <= 32 && names.includes('index.html'))
   assert(names.every(name => /^(index|p[1-9]\d*)\.html$/.test(name)), `Unexpected ZIP paths: ${names}`)
   console.log(`ZIP ${bytes.length} bytes, ${names.length} pages`)
   return files
@@ -201,12 +201,14 @@ async function routes(page, url, names, id) {
 
   const graph = new Map()
   const reachable = new Set(['index.html'])
+  const distance = new Map([['index.html',0]])
   for (const name of reachable) {
     await page.goto(url + name)
     await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
     const links = await page.locator('a').evaluateAll(nodes => nodes.map(a => a.getAttribute('href').replace(/^\.\//, '')))
     for (const target of links) {
       assert(names.includes(target), `${name} -> ${target}`)
+      if (!reachable.has(target)) distance.set(target,distance.get(name)+1)
       reachable.add(target)
     }
     graph.set(name, links)
@@ -216,19 +218,39 @@ async function routes(page, url, names, id) {
   for (const to of returning) for (const [from, links] of graph) if (links.includes(to)) returning.add(from)
   assert.deepEqual(returning, reachable, 'No route back')
 
-  // Follow the visible return seals, not the browser history, from the deepest branch.
-  const depth = name => name==='index.html' ? 0 : 1+depth(graph.get(name)[0])
-  const deepest = names.reduce((a,b)=>depth(a)>depth(b) ? a : b)
+  // Check real shortest distances including shortcuts, then walk both ways.
+  const deepest = names.reduce((a,b)=>distance.get(a)>distance.get(b) ? a : b)
+  const depth = distance.get(deepest)
+  assert(depth>=6, `Only ${depth} steps to the farthest page`)
+  const path = [deepest]
+  while (path[0]!=='index.html') {
+    const parent = graph.get(path[0])[0]
+    assert.equal(distance.get(parent),distance.get(path[0])-1)
+    path.unshift(parent)
+  }
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto(url+deepest)
-  for (let name=deepest; name!=='index.html';) {
-    await page.locator('a[aria-label="Home"],a[aria-label^="Return to page"]').click()
-    name = graph.get(name)[0]
+  await page.goto(url)
+  let middle
+  for (const [i,name] of path.entries()) {
+    if (!i) continue
+    await page.locator(`a[href="${name}"]`).click()
     await page.waitForURL(url+name)
+    if (i===Math.floor(depth/2)) middle = await page.screenshot()
+  }
+  await page.reload()
+  await artwork(page, deepest.slice(1,-5))
+  const far = await page.screenshot()
+  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight))
+  await page.waitForTimeout(100)
+  const bottom = await page.screenshot()
+  assert(!middle.equals(far) && !far.equals(bottom))
+  for (let i=depth;i>0;i--) {
+    await page.locator('a[aria-label="Home"],a[aria-label^="Return to page"]').click()
+    await page.waitForURL(url+path[i-1])
   }
   await artwork(page,'0')
-  console.log(`Return seals: ${depth(deepest)} steps to cover`)
-
+  console.log(`Deepest shortest route: ${depth} steps to ${deepest}, scroll, reload and return OK`)
+  return [middle,far,bottom]
 }
 
 async function exported(files, id, viewport) {
@@ -239,7 +261,7 @@ async function exported(files, id, viewport) {
     return await serve(dir, names, async url => {
       const phone = { viewport: { width: 360, height: viewport.height }, deviceScaleFactor: 2,
         isMobile: true, hasTouch: true, reducedMotion: 'reduce' }
-      const [, portrait] = await Promise.all([
+      const [deep, portrait] = await Promise.all([
         visit(url, { viewport }, page => routes(page, url, names, id)),
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
@@ -250,7 +272,7 @@ async function exported(files, id, viewport) {
           return shot
         })
       ])
-      return portrait
+      return [...deep,portrait]
     })
   } finally {
     rmSync(dir, { recursive: true })
@@ -260,11 +282,11 @@ async function exported(files, id, viewport) {
 function sheet(seed, shots) {
   const pictures = shots.map(shot => PNG.sync.read(shot))
   const { width, height } = pictures[0]
-  const result = new PNG({ width: width * 3 + pictures[6].width, height: height * 2 })
+  const result = new PNG({ width: width * 3 + pictures[9].width, height: height * 3 })
   pictures.forEach((pic, i) => {
     assert(pic.data.some((value, k) => value !== pic.data[k % 4]), `Blank frame ${i}`)
-    const x = i === 6 ? 3 * width : (i % 3) * width
-    PNG.bitblt(pic, result, 0, 0, pic.width, pic.height, x, i >= 3 && i < 6 ? height : 0)
+    const x = i === 9 ? 3 * width : (i % 3) * width
+    PNG.bitblt(pic, result, 0, 0, pic.width, pic.height, x, i===9 ? 0 : Math.floor(i/3)*height)
   })
   writeFileSync(join(out, `${seed}.png`), PNG.sync.write(result, { deflateLevel: 4 }))
 }
@@ -340,8 +362,8 @@ async function sample(page, seed) {
   await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()
   assert.equal(await entry(page), seed)
-  const phone = await exported(files, id, { width: clip.width, height: clip.height })
-  sheet(seed, [cover, scrolled, ...motion, inner, phone])
+  const extra = await exported(files, id, { width: clip.width, height: clip.height })
+  sheet(seed, [cover, scrolled, ...motion, inner, ...extra])
   console.log(`${seed}: preview, scroll, transition, p${id}, ZIP / + /sample/, all routes, history, keyboard, touch OK`)
 }
 

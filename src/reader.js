@@ -55,10 +55,12 @@ function seal(child) {
 }
 
 function portal(target) {
-  const outward = target !== book.pages[id].parent
+  const direction = book.pages[target].depth-book.pages[id].depth
+  const outward = direction>=0
   const a = document.createElement('a')
   a.href = filename(target)
-  a.setAttribute('aria-label',outward ? `Page ${target}` : target ? `Return to page ${target}` : 'Home')
+  const label = direction===0 ? 'Adjacent page' : outward ? 'Page' : 'Return to page'
+  a.setAttribute('aria-label',target ? `${label} ${target}` : 'Home')
   const mark = document.createElement('canvas')
   mark.style.position = 'absolute'
   mark.width = mark.height = 200
@@ -72,7 +74,7 @@ function portal(target) {
   function highlight(active) {
     if (busy) return
     c.clearRect(0,0,100,100)
-    if (book.quill) return eye(c,book,sign,child,outward,active)
+    if (book.quill) return eye(c,book,sign,child,direction,active)
     c.lineJoin = orbit>.58 ? 'round' : 'bevel'
     const fg = active ? ink : paper, bg = active ? paper : ink
     c.fillStyle = bg
@@ -83,7 +85,9 @@ function portal(target) {
     sign(child,50,37,34,fg)
     c.lineWidth = outward ? 4 : 5
     c.strokeStyle = fg
-    c.stroke(new Path2D(outward ? 'M36 67H64M55 58L64 67L55 76' : 'M64 59V67H36L45 58M36 67L45 76'))
+    const arrow = direction===0 ? 'M33 67H67M40 60L33 67L40 74M60 60L67 67L60 74'
+      : outward ? 'M36 67H64M55 58L64 67L55 76' : 'M64 59V67H36L45 58M36 67L45 76'
+    c.stroke(new Path2D(arrow))
     if (active) {
       c.beginPath()
       c.arc(50,50,48,0,Math.PI*2)

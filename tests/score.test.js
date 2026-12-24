@@ -13,7 +13,8 @@ test('all destinations are distinct, reachable and have a route home', () => {
   for (let i=0; i<500; i++) {
     const {pages} = compose(`sample/${i}`)
     const reached = new Set([0])
-    assert(pages.length >= 3)
+    assert(pages.length >= 16 && pages.length <= 32)
+    const distance = [0]
     for (const id of reached) {
       const {links} = pages[id]
       assert(links.length >= 1 && links.length <= 4)
@@ -25,9 +26,17 @@ test('all destinations are distinct, reachable and have a route home', () => {
         assert(pages[id].parent < id)
         assert(pages[pages[id].parent].links.includes(id))
       }
-      for (const dest of links) reached.add(dest)
+      for (const dest of links) {
+        if (!reached.has(dest)) distance[dest] = distance[id]+1
+        reached.add(dest)
+      }
     }
     assert.equal(reached.size,pages.length)
+    assert(Math.max(...distance)>=6, 'A shortcut collapsed the depth')
+    for (const [i,page] of pages.entries()) {
+      assert.equal(page.depth,distance[i])
+      if (page.depth<6) assert(page.links.some(j=>distance[j]>page.depth),'Dead end near the cover')
+    }
   }
 })
 

@@ -72,7 +72,7 @@ export function slant(book,child) {
   return book.pages[child].tilt*.54+book.lean*.6
 }
 
-export function eye(c,book,sign,child,outward,active) {
+export function eye(c,book,sign,child,direction,active) {
   const {ink,paper,dye} = book
   const rotation = slant(book,child)
   const tip = active ? 45 : 36+book.orbit*6
@@ -102,7 +102,8 @@ export function eye(c,book,sign,child,outward,active) {
   sign(child,0,0,active ? 42 : 34,glyph)
   c.restore()
   c.lineCap = 'round'
-  const end = outward ? 'M39 78L50 89L61 78' : 'M67 76Q55 98 33 80M35 92L33 80L47 77'
+  const end = direction===0 ? 'M32 84H68M40 76L32 84L40 92M60 76L68 84L60 92'
+    : direction>0 ? 'M39 78L50 89L61 78' : 'M67 76Q55 98 33 80M35 92L33 80L47 77'
   c.lineWidth = 12
   c.strokeStyle = paper
   c.stroke(new Path2D(end))

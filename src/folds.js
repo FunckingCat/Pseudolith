@@ -5,6 +5,7 @@ import { stream } from './score.js'
 export function folds(c,book,sign,id,w,h,t) {
   const {ink,paper,dye,foil,pages,alphabet,lean} = book
   const {links,joints,seed,parent} = pages[id]
+  const descent = pages[id].depth/book.levels
   const total = joints.reduce((sum,j)=>sum+j.weight,0)
   const gates = []
   let x=0, y=0, free=total, baseWidth=w, baseHeight=h
@@ -13,7 +14,7 @@ export function folds(c,book,sign,id,w,h,t) {
     const glyph = links[i%links.length]
     const last = i===joints.length-1
     const vertical = baseWidth*(1+joint.x)>baseHeight
-    const pressure = .14*Math.sin(t*Math.PI+joint.y*7)
+    const pressure = (.14+.12*descent)*Math.sin(t*Math.PI+joint.y*7)
     const share = last ? 1 : Math.max(.18,Math.min(.78,joint.weight/free+pressure))
     if (vertical) baseWidth*=1-joint.weight/free
     else baseHeight*=1-joint.weight/free
@@ -29,7 +30,7 @@ export function folds(c,book,sign,id,w,h,t) {
     c.clip()
     c.fillStyle = bg
     c.fillRect(0,0,width,height)
-    const size = Math.max(12,unit*(.048+r()*.11))
+    const size = Math.max(12,unit*(.048+r()*.11)*(1+descent))
     const dx = size*(.66+r()*.5), dy = size*(1.06+r()*.72)
     const phase = i%2 ? -t : t
     const pivot = width*u, axis = height*v

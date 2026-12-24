@@ -13,7 +13,8 @@ export function tide(c, book, sign, id, w, h, t) {
   const spine = alphabet[id][0]
   const offset = (r()-.5)*.24
   const bank = offset>0 ? -1 : 1
-  const frequency = 3+spread*10
+  const descent = pages[id].depth/book.levels
+  const frequency = 3+spread*10+descent*5
   function bed(x) {
     const u = Math.max(0,Math.min(.999,x/length))*(spine.length-1)
     const k = Math.floor(u), f = u-k
@@ -27,7 +28,7 @@ export function tide(c, book, sign, id, w, h, t) {
   function branch(x) {
     if (!id) return 0
     const f = Math.max(0, Math.min(1,(x/length-.18)*1.6))
-    const depth = .24+Math.abs(fork[1][0])*.48
+    const depth = .24+Math.abs(fork[1][0])*.48+descent*.33
     const direction = bank>0 ? width-bed(x) : bed(x)
     return (depth+.14*Math.sin(phase))*direction*f*f*(3-2*f)
   }

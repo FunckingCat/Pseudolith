@@ -60,24 +60,36 @@ export function compose(phrase) {
   const ink = color(15, 20+int(50), dark ? 90 : 7)
   const dye = color(140+int(85), 85+int(16), dark ? 57+int(19) : 37+int(14))
   const foil = color(15+int(80), 50+int(50), dark ? 50 : 64)
-  const pages = Array.from({length: 3+int(6)}, (_, id) => ({
+  const pages = Array.from({length: 16+int(17)}, (_, id) => ({
     seed: int(2**32), tilt: (r()-.5)*(.2+bend*3), scale: .58+r()*.64,
-    branches: 1+int(1+spread*5), joints:joints(alphabet[id]), links: []
+    branches: 1+int(1+spread*5), joints:joints(alphabet[id]), depth:0, links: []
   }))
-  // Prefer a new level on narrow spines. Broad ones use the available forks first.
+  // Grow a deep spine, then use spare joints for smaller tributaries. At
+  // most one level can be gained on any edge, including the lateral links.
+  const levels = 7+int(6)
   for (let i=1;i<pages.length;i++) {
-    const forks = pages.slice(0,i).filter((page,id)=>
-      page.links.length<4 && page.links.length-(id ? 1 : 0)<page.joints.length)
-    const branch = r()<spread ? forks[0] : forks.at(-1)
-    const parent = pages.indexOf(branch)
-    branch.links.push(i)
+    let parent = i-1
+    if (i>levels) {
+      const forks = pages.slice(0,i).filter((page,id)=>page.depth<levels &&
+        page.links.length<4 && page.links.length-(id ? 1 : 0)<page.joints.length)
+      if (forks.length) {
+        const fork = r()<spread ? forks[0] : forks[int(forks.length)]
+        parent = pages.indexOf(fork)
+      } else {
+        parent = pages.findIndex(page=>page.depth<levels && page.links.length<4)
+      }
+    }
+    pages[parent].links.push(i)
     pages[i].parent = parent
+    pages[i].depth = pages[parent].depth+1
     pages[i].links.push(parent)
   }
-  // Neighbouring pages can form a circuit without replacing the way back.
-  for (let i=1;i<pages.length;i++) {
-    const page = pages[i], next = (i % (pages.length-1))+1
-    if (r()<orbit && page.links.length<4 && !page.links.includes(next)) page.links.push(next)
+  for (const [id,page] of pages.entries()) {
+    // A short branch joins the next reach instead of ending at the entrance.
+    if (page.depth<6 && page.links.length===1 && id) page.links.push(page.depth+1)
+    if (page.links.length===4 || r()>=orbit) continue
+    const peers = pages.filter(other=>other.depth===page.depth && other!==page)
+    if (peers.length) page.links.push(pages.indexOf(peers[int(peers.length)]))
   }
   const tidal = bend > .7 || (spread > .63 && orbit < .35)
   const across = orbit>.58 || lean<-.11
@@ -87,5 +99,5 @@ export function compose(phrase) {
   const hanging = !tidal && brush>=.53 && brush<.92 && bend>.42
   const printed = !tidal && brush<.53
   const quill = !printed && !hanging && !tidal
-  return {version:8, quill, printed, hanging, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  return {version:9, levels, quill, printed, hanging, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
 }
