@@ -268,7 +268,7 @@ async function exported(files, id, viewport) {
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
-          await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight))
+          await page.evaluate(()=>scrollTo(0,innerHeight*Number(document.body.dataset.lastStop)))
           await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
           const leaf = page.locator('a').last()
           const dest = await leaf.getAttribute('href')
@@ -301,6 +301,12 @@ function sheet(seed, shots) {
   const result = new PNG({ width: width * 3 + pictures[9].width, height: height * 3 })
   pictures.forEach((pic, i) => {
     assert(pic.data.some((value, k) => value !== pic.data[k % 4]), `Blank frame ${i}`)
+    if (i===10) {
+      for (let y=0;y<height/2;y++) for (let x=0;x<width/2;x++) {
+        pic.data.copy(result.data,4*((y+2*height)*result.width+3*width+x),4*(2*y*width+2*x),4*(2*y*width+2*x+1))
+      }
+      return
+    }
     const x = i === 9 ? 3 * width : (i % 3) * width
     PNG.bitblt(pic, result, 0, 0, pic.width, pic.height, x, i===9 ? 0 : Math.floor(i/3)*height)
   })
@@ -326,7 +332,17 @@ async function sample(page, seed) {
   const shot = () => page.screenshot({ clip })
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
-  await frame.locator('body').evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2))
+  const atSection = async section => {
+    await frame.locator('body').evaluate((body,key)=>scrollTo(0,innerHeight*Number(body.dataset[key])),section)
+    await frame.locator('body').evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  }
+  await atSection('chapter')
+  await checkTargets(frame)
+  const illustrated=frame.locator('a:has(span:visible)')
+  assert.equal(await illustrated.count(),1,'Expected an illustration linked to the named chapter')
+  const chapter=await shot()
+  assert(!chapter.equals(cover),'Chapter repeated the cover')
+  await atSection('fork')
   await page.waitForTimeout(200)
   assert(await scroll() > 0, 'Preview did not scroll')
   await checkTargets(frame)
@@ -335,7 +351,7 @@ async function sample(page, seed) {
     const b=a.querySelector('span').getBoundingClientRect()
     return b.width>=44 && b.height>=44 && a.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
   }))
-  assert(destinations,'One or more branches are not clickable at half-scroll')
+  assert(destinations,'One or more branches are not clickable at the fork')
   const scrolled = await shot()
   const seal = await imprint(frame)
   assert(!cover.equals(scrolled), 'No visual change on scroll')
@@ -386,7 +402,7 @@ async function sample(page, seed) {
   await button(page, 'Go Back').click()
   assert.equal(await entry(page), seed)
   const extra = await exported(files, id, { width: clip.width, height: clip.height })
-  sheet(seed, [cover, scrolled, ...motion, inner, ...extra])
+  sheet(seed, [cover, scrolled, ...motion, inner, ...extra, chapter])
   console.log(`${seed}: preview, scroll, transition, p${id}, ZIP / + /sample/, all routes, history, keyboard, touch OK`)
 }
 

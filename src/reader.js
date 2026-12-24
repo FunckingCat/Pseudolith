@@ -18,7 +18,7 @@ function grain() {
   const c = tile.getContext('2d'), pixels = c.createImageData(192,192), r = stream(807)
   for (let i=0;i<pixels.data.length;i+=4) {
     pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = r()<.5 ? 255 : 0
-    pixels.data[i+3] = r()*(book.hand===2 ? 52 : pen<.4 ? 29 : 19)
+    pixels.data[i+3] = r()*(book.hand===2 ? 21 : pen<.4 ? 14 : 9)
   }
   c.putImageData(pixels,0,0)
   return ctx.createPattern(tile,'repeat')
@@ -27,7 +27,7 @@ const texture = grain()
 function grainWash(c,w,h) {
   c.save()
   c.fillStyle = texture
-  const pitch = book.hand===2 ? 1.65 : 1
+  const pitch = book.hand===2 ? 1.23 : 1
   c.scale(pitch,pitch)
   c.fillRect(0,0,w/pitch,h/pitch)
   c.restore()
@@ -181,6 +181,11 @@ function show(target) {
   id = target
   parallax = [0,0]
   document.body.dataset.page = id
+  const flow = book.pages[id].flow
+  document.body.style.height = `${flow.length*100}vh`
+  document.body.dataset.fork = flow.indexOf('fork')
+  document.body.dataset.chapter = flow.indexOf(1)
+  document.body.dataset.lastStop = flow.lastIndexOf('walk')
   nav.replaceChildren(...book.pages[id].links.map(portal))
   draw()
 }
@@ -286,5 +291,5 @@ document.onpointerleave = () => { parallax=[0,0]; redraw() }
 onresize = onscroll = redraw
 show(id)
 setInterval(()=>{
-  if (!busy && !reduced.matches && !document.hidden && innerWidth && scrollY<innerHeight*1.9 && (!preview || frameElement?.offsetHeight)) redraw()
+  if (!busy && !reduced.matches && !document.hidden && innerWidth && (!preview || frameElement?.offsetHeight)) redraw()
 },66)

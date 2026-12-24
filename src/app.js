@@ -15,7 +15,7 @@ function documents(seed) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <style>
-body{margin:0;height:480vh;background:${book.paper};scrollbar-width:none}
+body{margin:0;height:${book.pages[i].flow.length*100}vh;background:${book.paper};scrollbar-width:none}
 html{scrollbar-width:none}::-webkit-scrollbar{display:none}
 canvas,nav{position:fixed;inset:0;width:100%;height:100%}
 a{position:absolute;display:block;touch-action:manipulation;outline:none}

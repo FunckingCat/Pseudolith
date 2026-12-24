@@ -56,10 +56,12 @@ export function compose(phrase) {
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const dark = pen < .25 ? r() < .22 : pen < .54 ? r() < .77 : r() < .51
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const paper = color(0, 15+int(35), dark ? 3+int(8) : 84+int(13))
-  const ink = color(15, 20+int(50), dark ? 90 : 7)
-  const dye = color(140+int(85), 85+int(16), dark ? 57+int(19) : 37+int(14))
-  const foil = color(15+int(80), 50+int(50), dark ? 50 : 64)
+  const pigments = stream(key^0x49772)
+  const chroma = pigments()
+  const paper = color(0, 9+int(35)+chroma*30, dark ? 4+int(8)+chroma*8 : 80+int(13)+chroma*5)
+  const ink = color(9+pigments()*64, 15+int(50), dark ? 89+pigments()*8 : 5+pigments()*9)
+  const dye = color(50+int(85)+110*pigments(), 70+int(16)+pigments()*14, dark ? 57+int(19) : 34+int(14))
+  const foil = color(-32+int(80)+230*pigments(), 40+int(50), dark ? 50 : 58)
   const pages = Array.from({length: 24+int(25)}, (_, id) => ({
     seed: int(2**32), tilt: (r()-.5)*(.2+bend*3), scale: .58+r()*.64,
     branches: 1+int(1+spread*5), spine:alphabet[id%32], joints:joints(alphabet[id%32]), depth:0, links: []
@@ -105,9 +107,11 @@ export function compose(phrase) {
       neighbours.splice(neighbours.indexOf(next),1)
     }
   }
-  const printed = pen+.56*bend<.53
+  const printed = pen+.56*bend<.72
   const hand = int(4)
   const imprint = int(12)
+  const cadence = 3+Math.floor(pigments()*6)
+  const binding = (Math.floor(pigments()*5)+imprint)%5
   const haze = color(65,49,dark ? 36 : 64)
   // Every branch develops a chosen arm of the preceding inscription. The
   // material, proportions and direction pass down through the district.
@@ -124,6 +128,15 @@ export function compose(phrase) {
     const sweep = (.42+grow()*1.58)*Math.PI
     const drift = .06+grow()*.28
     const original = page.spine
+    // A table of contents, not a single global scroll timeline.
+    const chapters=1+Math.floor(grow()*3)
+    const reading=Array.from({length:chapters},(_,i)=>i+1)
+    const split=binding%3===0 ? 0 : Math.floor(grow()*(chapters+1))
+    reading.splice(split,0,'fork')
+    reading.splice((binding+page.use)%(reading.length+1),0,'detail')
+    const insertion = (binding+page.branches+page.depth)%(reading.length+1)
+    reading.splice(insertion,0,...Array(2+Math.floor(page.links.length/3)).fill('walk'))
+    page.flow=[0,...reading]
     page.spine = []
     for (let k=0;k<copies;k++) {
       const theta = sweep*k/copies+page.tilt
@@ -137,6 +150,15 @@ export function compose(phrase) {
       }
     }
   }
-  return {version:13, levels, printed, hand, imprint, haze,
+  const vocabulary = Array.from({length:64},(_,i)=>{
+    const size = i<48 ? 3+(pages[i]?.seed ?? i)%3 : 1+Math.floor(pigments()*5)
+    const letters = [i]
+    while (letters.length<size) {
+      const next = Math.floor(pigments()*64)
+      if (!letters.includes(next)) letters.push(next)
+    }
+    return letters
+  })
+  return {version:14, levels, printed, hand, imprint, haze, binding, cadence, vocabulary,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

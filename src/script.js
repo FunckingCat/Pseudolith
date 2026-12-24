@@ -122,8 +122,8 @@ export function writing(c,book) {
   }
 
   function letter(id,i) {
-    const step = strides[(id+Math.floor(orbit*4))&3]
-    return (index(id)+i*step)&63
+    const stem=book.vocabulary[id&63]
+    return index(stem[i] ?? (id+strides[i%4]*i)&63)
   }
 
   function arc(id,cx,cy,rx,ry,size,color,count) {
@@ -165,6 +165,7 @@ export function writing(c,book) {
     const last = run.at(-1)
     const units = last.start+last.width*Math.max(...last.profile.right)
     const em = Math.min(size,limit/units)
+    if (!color) return units*em
     for (const letter of run) {
       const center = (letter.start+letter.width/2)*em
       const rtl = hand===2

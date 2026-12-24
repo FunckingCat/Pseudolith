@@ -61,3 +61,19 @@ test('districts keep one identity and neighbouring exhibits have distinct roles'
   }
   assert.equal(hands.size,4)
 })
+
+test('publications vary the reading order without losing any destinations', () => {
+  const orders = new Set(), bindings = new Set()
+  for (let i=0;i<100;i++) {
+    const book = compose(`leaf/${i}`)
+    bindings.add(book.binding)
+    orders.add(book.pages[0].flow.join('/'))
+    for (const page of book.pages) {
+      assert.equal(page.flow[0],0)
+      assert(page.flow.includes(1) && page.flow.includes('detail') && page.flow.includes('fork'))
+      assert(page.flow.lastIndexOf('walk')>page.flow.indexOf('walk'))
+    }
+  }
+  assert.equal(bindings.size,5)
+  assert(orders.size>=12)
+})

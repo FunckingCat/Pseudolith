@@ -51,9 +51,9 @@ function route(page,tip,i,w,h,travel) {
 
 // Repel coincident terminals before attaching the material, not just the
 // link badge. Keep their stem fixed so the branch cannot drift into the title.
-export function branches(page,tips,w,h,travel,cx,cy) {
+export function branches(page,tips,w,h,travel,cx,cy,sites) {
   const unit=min(w,h), clearance=unit*.34
-  const anchors=tips.map((tip,i)=>route(page,tip,i,w,h,travel))
+  const anchors=tips.map((tip,i)=>sites[i] ? [sites[i].x,sites[i].y] : route(page,tip,i,w,h,travel))
   for (let step=0;step<12;step++) {
     for (const [i,a] of anchors.entries()) {
       for (let j=-1;j<anchors.length;j++) {

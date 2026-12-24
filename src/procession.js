@@ -90,21 +90,28 @@ export function procession(c,book,page,w,h,progress,phase,parallax,specimen,word
       specimen(dest,x-d/2+zoom[0],y-d/2+zoom[1],d,d,0,0,true)
       c.restore()
     }
-    if (near) focus={x,y,d,dest}
+    if (near) focus=dest
+    // When the stop is in sight, attach its seal to the relief. Beyond the
+    // viewport, it stays on the connecting wire in the direction of travel.
+    const distance=Math.abs(i-cursor)
     const f=(i+.5)/links.length
-    const [u,v]=screen(length*(.09+.82*f),width*.91)
+    const pad=unit*.115
+    const cross=across+(across>width*.5 ? -1 : 1)*d*.32
+    const off=along<0 ? pad : length-pad
+    const k=min(1,max(0,distance-.34))
+    const away=width*(.14+.72*f)
+    const [u,v]=screen(along*(1-k)+off*k,cross*(1-k)+away*k)
+    const below = u<w*.49 ? max(v,unit*.29) : v
     const hit = min(d*.72,spacing*.89)
     const left=max(0,x-hit*.5), top=max(0,y-hit*.5)
     const region={x:left,y:top,w:min(w,x+hit*.5)-left,h:min(h,y+hit*.5)-top}
-    return [u,v,region.w>44 && region.h>44 ? region : null]
+    return [u,below,region.w>44 && region.h>44 ? region : null]
   })
-  const name=focus.dest
+  const name=focus
   const size=min(unit*.085,46)
   word(name,unit*.068,unit*.118,size,ink,3+book.pages[name].seed%3,w*.47)
   c.fillStyle=dye; c.fillRect(unit*.07,unit*.185,unit*.17,2)
-  const [u,v]=index[Math.round(cursor)]
-  c.strokeStyle=ink;c.lineWidth=1
-  c.beginPath(); c.moveTo(u,v); c.lineTo(focus.x,focus.y+focus.d*.26); c.stroke()
+
   c.restore()
   return index
 }
