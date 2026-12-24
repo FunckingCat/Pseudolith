@@ -108,6 +108,7 @@ export function compose(phrase) {
   const printed = pen+.56*bend<.53
   const hand = int(4)
   const imprint = int(12)
+  const haze = color(65,49,dark ? 36 : 64)
   // Every branch develops a chosen arm of the preceding inscription. The
   // material, proportions and direction pass down through the district.
   for (const [id,page] of pages.entries()) {
@@ -136,6 +137,6 @@ export function compose(phrase) {
       }
     }
   }
-  return {version:12, levels, printed, hand, imprint,
+  return {version:13, levels, printed, hand, imprint, haze,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

@@ -1,3 +1,4 @@
+import { procession } from './procession.js'
 import { passages,branches,bridge } from './passage.js'
 import { writing } from './script.js'
 import { nacre } from './nacre.js'
@@ -6,8 +7,8 @@ import { stream } from './score.js'
 
 const {PI,sin,cos,min,max,hypot,atan2} = Math
 
-// A folio, its section through the material and its index are three views
-// into the same branch. The index previews actual destinations, never samples.
+// A folio, its unfolded branches and the long view show the same places.
+// A preview is always generated from the destination, never a stand-in.
 export function folio(c,book) {
   const {pages,paper,ink,dye,foil,hand,orbit,pen,spread} = book
   const {sign,word,opening,arc} = writing(c,book)
@@ -37,10 +38,10 @@ export function folio(c,book) {
     const r=stream(page.seed), unit=min(w,h), narrow=w<h*1.04
     const pad=max(20,unit*(.048+.036*pen))
     const [dx,dy]=parallax.map(n=>n*unit*.045)
-    const travel=min(1,t*1.72)
-    const spreadTime=max(0,min(1,(t-.08)*2.65))
+    const travel=min(1,t*2.85)
+    const spreadTime=max(0,min(1,(t-.26)/.204))
     const bloom=spreadTime**2*(3-2*spreadTime)
-    const slip=max(0,(t-.69)/.31)*h
+    const slip=max(0,min(1,(t-.56)/.15))*h
     const across=hand===2 || orbit>.67
     const high=hand===1 && !narrow
     const centered=hand===0 || page.use===0 || page.joints.length===1
@@ -65,7 +66,7 @@ export function folio(c,book) {
       sign(glyph,posX-bias*2-dx,posY-dy,unit*(.47+spread*.63+travel*.32),ink,.045+.035*travel)
     }
     if (slip<h) {
-      const shrink=1-.74*bloom
+      const shrink=1-.74*bloom+sin(PI*min(1,t/.42))**3*(.57+book.bend*.65)
       c.globalAlpha=1-.22*bloom
       specimen(id,posX-width*shrink/2+dx,posY-height*shrink/2+dy,width*shrink,height*shrink,travel,phase)
     }
@@ -136,29 +137,13 @@ export function folio(c,book) {
       }
       c.restore()
     }
-    const rows=narrow ? Math.ceil(links.length/2) : links.length>4 ? 2 : 1
-    const cols=Math.ceil(links.length/rows)
-    const stepX=(w-2*pad)/cols, stepY=(h*.72)/rows
-    const index = links.map((dest,j)=>{
-      const col=j%cols, row=Math.floor(j/cols)
-      const x = pad+stepX*(col+.5)
-      const y = h*.18+stepY*(row+.5)
-      if (slip>0) {
-        c.save()
-        c.translate(0,h-slip)
-        if (!j) {
-          c.fillStyle=paper;c.fillRect(0,0,w,h)
-          word(id,pad,h*.092,min(37,unit*.055),ink,count)
-          c.fillStyle=ink;c.fillRect(pad,h*.159,w-2*pad,1)
-        }
-        const size=min(stepX*.86,stepY*.67)
-        specimen(dest,x-size/2+dx*.38,y-size*.77,size,size,0,0,true)
-        const font=min(stepX*.12,stepY*.11,25)
-        word(dest,x-font*1.78,y+stepY*.135,font,ink,3+pages[dest].seed%3,font*3.56)
-        c.restore()
-      }
-      return [x,y+stepY*.34,{x:x-stepX*.48,y:y-stepY*.49,w:stepX*.96,h:stepY*.95}]
-    })
+    let index
+    if (slip>0) {
+      c.save()
+      c.translate(0,h-slip)
+      index=procession(c,book,page,w,h,max(0,(t-.71)/.29),phase,[dx,dy],specimen,word)
+      c.restore()
+    }
     return links.map((target,j)=>{
       const f=(j+.5)/links.length
       const theta=PI*(f*1.18-.09)+page.tilt*.11
@@ -176,12 +161,12 @@ export function folio(c,book) {
       const thetaOut=atan2(v-posY,u-posX)
       x+=(u+offset*cos(thetaOut)-x)*bloom
       y+=(v+offset*sin(thetaOut)-y)*bloom
-      const [toX,toY,cell]=index[j]
+      const [toX,toY,cell]=index?.[j] ?? [x,y,null]
       x+=(toX-x)*slip/h; y+=(toY-y)*slip/h
       const guide = bloom>.6 && !slip ? guides[j] : f=>[x+(posX-x)*f,y+(posY-y)*f]
       const side=unit*.205
       const hit = bloom===1 && slip===0 ? {x:u-side/2,y:v-side/2,w:side,h:side} : null
-      return [x,y,{cell:t>.997 ? cell : hit,guide,tip}]
+      return [x,y,{cell:t>=.71 ? cell : hit,guide,tip}]
     })
   }
   return {paint,opening}
