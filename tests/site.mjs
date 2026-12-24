@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
+import { compose, filename } from '../src/score.js'
 
 const [, , out, number, ...seeds] = process.argv
 const version = `v${number}`
@@ -136,12 +137,19 @@ async function random(page) {
 }
 
 async function isolatedHistory(page) {
-  const first = await generate(page, '6b0540c1cb3a')
-  for (let i=0;i<6;i++) {
-    const id=await first.locator('.front a.image').getAttribute('data-target')
-    await first.locator('.front a.image').click()
+  const seed='6b0540c1cb3a'
+  const first=await generate(page,seed)
+  const {pages}=compose(seed)
+  const paths=[[]]
+  for (const [id,work] of pages.entries()) {
+    if (!id) continue
+    paths.push([...paths[work.parent],id])
+    if (paths[id].length===6) break
+  }
+  assert.equal(paths.at(-1).length,6)
+  for (const id of paths.at(-1)) {
+    await first.locator(`a[href="${filename(id)}"]`).first().click()
     await first.locator(`body[data-page="${id}"]`).waitFor()
-    assert.equal(await first.locator('main').getAttribute('data-depth'),String(i+1))
   }
   await button(page, 'Go Back').click()
   const second = await generate(page, 'entropy')

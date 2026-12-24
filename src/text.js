@@ -2,13 +2,14 @@ import { stream } from './score.js'
 
 // A phrase names a place, describes an action and refers to a neighbouring
 // place. Recurring particles and word order belong to the whole publication.
-export function passage(book,id,paragraph) {
+export function passage(book,id,paragraph,topic) {
   const page=book.pages[id]
   const r=stream(page.seed+paragraph*277)
   const particle=48+book.imprint
   const tokens=[]
   for (let sentence=0;sentence<6;sentence++) {
-    const obj=page.links[(paragraph+sentence)%page.links.length]
+    const article=page.articles[(paragraph+sentence)%page.articles.length]
+    const obj=topic!==undefined && sentence===0 ? topic : article.subject
     const who=sentence ? page.district : id
     const verb=48+(book.pages[obj].use+page.use+sentence)%16
     const pair=book.binding%2 ? [verb,obj] : [obj,verb]

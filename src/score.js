@@ -26,74 +26,84 @@ export function compose(phrase) {
   const foil = color(-69-int(75),41+int(23),23+int(13))
   const signal = color(103+int(48),68,68)
   const haze = color(-22,38,72)
-  // References belong to editions of varying sizes, not a numbered path.
-  // Each edition cites the one that introduced it; other articles can cite
-  // peers and older sources without shortening the deepest reference chain.
-  const levels=9+int(8)
-  const sizes=[1,3+int(4),...Array(levels-1).fill(1)]
   const count=24+int(25)
-  for (let i=sizes[1]+levels;i<count;i++) {
-    const slots=sizes.map((_,j)=>j).filter(j=>j>1 && sizes[j]<sizes[j-1]*5)
-    sizes[slots[int(slots.length)]]++
-  }
-  const pages=[]
-  let previous=[]
-  for (const [depth,size] of sizes.entries()) {
-    const edition=[]
-    const start=depth ? int(previous.length) : 0
-    for (let j=0;j<size;j++) {
-      const parent=depth ? previous[(start+j)%previous.length] : undefined
-      if (depth) pages[parent].links.push(pages.length)
-      edition.push(pages.length)
-      pages.push({seed:int(2**32),tilt:(r()-.5)*(.2+bend*3),axis:.26+.48*r(),
-        branches:1+int(1+spread*5),depth,parent,links:depth ? [parent] : []})
-    }
-    if (depth>1) for (const id of previous) {
-      if (pages[id].links.length===1) pages[id].links.push(edition[int(size)])
-    }
-    previous=edition
-  }
-  for (const [id,page] of pages.entries()) {
-    if (!id) continue
-    const goal=3+int(1+Math.floor(orbit*4))
-    const candidates=pages.map((_,j)=>j).filter(j=>j!==id && !page.links.includes(j) && pages[j].depth<=page.depth+1)
-    while (page.links.length<goal && candidates.length) {
-      const peers=candidates.filter(j=>Math.abs(pages[j].depth-page.depth)<=1)
-      const pool=peers.length ? peers : candidates
-      const next=pool[int(pool.length)]
-      candidates.splice(candidates.indexOf(next),1)
-      page.links.push(next)
-    }
-  }
+  const {pages,vocabulary}=corpus(count,stream(key^0x75709))
   const hand = int(4)
   const imprint = int(12)
   const cadence = 3+Math.floor(pigments()*6)
   const binding = (Math.floor(pigments()*5)+imprint)%5
   for (const [id,page] of pages.entries()) {
-    const parent = pages[page.parent]
-    page.district = page.depth<=1 ? id : parent.district
-    const order = parent ? parent.links.filter(j=>pages[j].parent===page.parent).indexOf(id) : 0
-    page.use = parent ? (parent.use+1+order)%7 : int(7)
-    page.direction = (order+page.use)%2 ? 1 : -1
-    const grow = stream(page.seed)
-    // Copy, plates and marginal notes have independent lengths. Their
-    // measured heights in the document determine the rhythm, not a clock.
-    page.articles=Array.from({length:3+Math.floor(grow()*4)},(_,j)=>({
-      subject:page.links[(j+Number(id!==0))%page.links.length],
-      paragraphs:2+Math.floor(grow()*3),
-      inset:grow()<.34,
-      plate:j===1 || j>1 && grow()<.39
-    }))
-  }
-  const vocabulary = Array.from({length:64},(_,i)=>{
-    const size = i<48 ? 3+(pages[i]?.seed ?? i)%3 : 1+Math.floor(pigments()*5)
-    const letters = [i]
-    while (letters.length<size) {
-      const next = Math.floor(pigments()*64)
-      if (!letters.includes(next)) letters.push(next)
+    const seed=int(2**32), grow=stream(seed)
+    page.seed=seed
+    page.tilt=(r()-.5)*(.2+bend*3)
+    page.axis=.26+.48*r()
+    page.branches=1+int(1+spread*5)
+    page.direction=grow()>.5 ? 1 : -1
+    const family=pages[page.parent]
+    page.district=page.parent ? family.district : id
+    page.use=family ? (family.use+1+family.articles.findIndex(a=>a.subject===id))%7 : int(7)
+    for (const [j,article] of page.articles.entries()) {
+      article.paragraphs=2+Math.floor(grow()*3)
+      article.inset=grow()<.34
+      article.plate=j===1 || j>1 && grow()<.39
     }
-    return letters
-  })
-  return {version:17, levels, signal, hand, imprint, haze, binding, cadence, vocabulary,
-    pen, bend, spread, orbit, lean, paper, ink, dye, foil, pages}
+  }
+  return {version:17,signal,hand,imprint,haze,binding,cadence,vocabulary,
+    pen,bend,spread,orbit,lean,paper,ink,dye,foil,pages}
+}
+
+// A response borrows its source's initial and a fragment of its title.
+// A set of essays about the same work shares that initial. No page is
+// assigned a level, a next stop or a position in a reading sequence.
+function corpus(count,r) {
+  const int=n=>Math.floor(r()*n)
+  const ids=Array.from({length:count},(_,i)=>i)
+  for (let attempt=0;attempt<128;attempt++) {
+    const vocabulary=[]
+    const originals=3+int(4)
+    const responses=ids.map(()=>[])
+    for (let id=0;id<64;id++) {
+      const title=[id]
+      if (id && id<count) {
+        const works=ids.slice(1,id).filter(i=>responses[i].length<5)
+        const source=id<=originals ? 0 : works[works.length-1-Math.floor(r()**4*works.length)]
+        responses[source].push(id)
+        title.push(source)
+        const name=vocabulary[source]
+        title.push(name[1+int(name.length-1)])
+      }
+      const size=id<48 ? 3+int(3) : 1+int(5)
+      while (title.length<size) {
+        const mark=48+int(16)
+        if (!title.includes(mark)) title.push(mark)
+      }
+      vocabulary.push(title)
+    }
+    const pages=ids.map(id=>{
+      const parent=id ? vocabulary[id][1] : undefined
+      const subjects=responses[id].slice()
+      if (id) {
+        // Sibling commentaries and earlier works quoted by the source.
+        const citations=vocabulary[parent].filter(k=>k<count)
+        const related=new Set(citations.flatMap(k=>[k,...responses[k]]))
+        related.delete(id);related.delete(parent)
+        const list=[...related]
+        while (subjects.length<2 && list.length) subjects.push(...list.splice(int(list.length),1))
+        if (list.length && subjects.length<5 && r()<.65) subjects.push(list[int(list.length)])
+        subjects.push(parent)
+      }
+      const articles=subjects.map(subject=>({subject}))
+      return {parent,articles,links:articles.map(a=>a.subject)}
+    })
+    // Reject an incomplete corpus before rendering. Depth is a property of
+    // its actual citations, measured only after all the articles exist.
+    if (pages.some(p=>p.links.length<3)) continue
+    const seen=new Set([0]),dist=[0]
+    for (const id of seen) for (const next of pages[id].links) {
+      if (!seen.has(next)) {seen.add(next);dist[next]=dist[id]+1}
+    }
+    const depth=Math.max(...dist)
+    if (seen.size===count && depth>=9 && depth<=16) return {pages,vocabulary}
+  }
+  throw Error('Incomplete collection of citations')
 }

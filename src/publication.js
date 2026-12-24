@@ -16,7 +16,6 @@ export function publication(book,id) {
   const script=writing(element('canvas').getContext('2d'),book)
   const main=element('main')
   main.dataset.style=(book.binding+(id ? page.use : 0))%5
-  main.dataset.depth=page.depth
   main.dir=book.hand===2 ? 'rtl' : 'ltr'
   if (page.direction<0) main.className='verso'
   const plates=[]
@@ -37,10 +36,10 @@ export function publication(book,id) {
     a.append(content)
     return a
   }
-  function paragraph(n) {
+  function paragraph(n,topic) {
     const p=element('p')
     const cited=new Set()
-    for (const token of passage(book,id,n)) {
+    for (const token of passage(book,id,n,topic)) {
       const target=token.id
       const cite=links.includes(target) && !cited.has(target) && cited.size<2
       const glyphs=word(target,40,cite ? book.foil : book.ink)
@@ -78,7 +77,7 @@ export function publication(book,id) {
     if (plate && !inset) body.append(illustration(subject,'spread'))
     body.append(heading)
     if (inset) body.append(illustration(subject,'inset'))
-    for (let k=0;k<paragraphs;k++) body.append(paragraph(n++))
+    for (let k=0;k<paragraphs;k++) body.append(paragraph(n++,subject))
   }
   main.append(body)
 
