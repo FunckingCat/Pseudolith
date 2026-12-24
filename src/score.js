@@ -113,6 +113,7 @@ export function compose(phrase) {
   const cadence = 3+Math.floor(pigments()*6)
   const binding = (Math.floor(pigments()*5)+imprint)%5
   const haze = color(65,49,dark ? 36 : 64)
+  const vapour = color(-38,53,35), flare = color(5,70,82), signal = color(149,100,64)
   // Every branch develops a chosen arm of the preceding inscription. The
   // material, proportions and direction pass down through the district.
   for (const [id,page] of pages.entries()) {
@@ -159,6 +160,6 @@ export function compose(phrase) {
     }
     return letters
   })
-  return {version:14, levels, printed, hand, imprint, haze, binding, cadence, vocabulary,
+  return {version:15, levels, vapour, flare, signal, printed, hand, imprint, haze, binding, cadence, vocabulary,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

@@ -109,13 +109,15 @@ function portal(target) {
   a.append(mark)
   const hit = document.createElement('span')
   hit.style.position = 'absolute'
-  a.append(hit)
+  const ref = document.createElement('cite')
+  const tab = document.createElement('i')
+  a.append(ref,tab,hit)
   a.onclick = event => {
     if (!preview && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return
     event.preventDefault()
     if (!busy) {
       highlight(false)
-      enter(a,target)
+      enter(a,target,event.target===ref ? ref : event.target===hit ? hit : a)
     }
   }
   return a
@@ -134,18 +136,30 @@ function draw() {
   const selected = Array.from(nav.children).findIndex(a=>a.matches(':hover,:focus-visible'))
   const anchors = paint(id,w,h,t,reduced.matches ? 0 : performance.now()/1000,parallax,selected)
   grainWash(ctx,w,h)
-  const side = Math.min(88,Math.max(62,Math.min(w,h)*.105),w/6.6,h/5)
+  const side = Math.max(44,Math.min(58,Math.max(46,Math.min(w,h)*.078),w/6.6,h/6.9))
   const positions = layout(anchors,nav.children.length,w,h,side)
   for (const [j,a] of Array.from(nav.children).entries()) {
     const [x,y,sx,sy,path] = positions[j]
     a.guide = path.guide
     a.tip = path.tip
+    const tab=a.children[2]
+    a.firstChild.style.visibility=path.margin ? 'hidden' : 'visible'
+    if (path.margin) {
+      const [mx,my,tw,th]=path.margin
+      tab.style.cssText=`position:absolute;left:${mx-x+side/2-tw/2}px;top:${my-y+side/2-th/2}px;width:${tw}px;height:${th}px`
+    } else tab.style.display='none'
+    const ref=a.children[1]
+    if (path.ref) {
+      const {x:rx,y:ry,w:width,h:height}=path.ref
+      ref.style.cssText=`position:absolute;left:${rx-x+side/2}px;top:${ry-y+side/2}px;width:${width}px;height:${height}px`
+    } else ref.style.display='none'
     const hit = a.lastElementChild
     if (path.cell) {
       const {x:cx,y:cy,w:width,h:height} = path.cell
       hit.style.cssText = `position:absolute;z-index:-1;left:${cx-x+side/2}px;top:${cy-y+side/2}px;width:${width}px;height:${height}px`
     } else hit.style.display = 'none'
     a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
+    if (path.margin) continue
     ctx.strokeStyle = ink
     ctx.lineWidth = 1
     ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke()
@@ -156,6 +170,13 @@ function layout(anchors,count,w,h,side) {
   const placed = []
   for (let j=0;j<count;j++) {
     const [sx,sy,path] = anchors[Math.floor(j*anchors.length/count)]
+    if (path.margin) {
+      const [mx,my] = path.margin
+      const x=Math.min(w-side/2,Math.max(side/2,mx))
+      const y=Math.min(h-side/2,Math.max(side/2,my))
+      placed.push([x,y,sx,sy,path])
+      continue
+    }
     let x,y
     // Snap to the closest free site if a stroke extends off paper or hits a neighbour.
     let best = Infinity
@@ -190,12 +211,13 @@ function show(target) {
   draw()
 }
 
-async function enter(link,target) {
+async function enter(link,target,source) {
   busy = true
   if (!reduced.matches) {
     const {x,y,width} = link.getBoundingClientRect()
     const ox = x+width/2, oy = y+width/2
-    const material = link.lastElementChild.getBoundingClientRect()
+    const material = source.getBoundingClientRect()
+    const fromText=source.tagName==='CITE'
     const focusX = material.width ? material.x+material.width*.5 : ox
     const focusY = material.height ? material.y+material.height*.38 : oy
     const next = document.createElement('canvas')
@@ -215,8 +237,8 @@ async function enter(link,target) {
     canvas.style.transformOrigin = `${ox}px ${oy}px`
     canvas.animate([{transform:'none'}, {transform:target===book.pages[id].parent ? 'scale(.76)' : 'scale(1.7)',opacity:.12}],timing)
     refract ??= lens()
-    const reveal = refract?.(canvas,next,book,focusX/innerWidth,focusY/innerHeight,timing.duration,link.tip) || next.animate([
-      {clipPath:aperture(ox,oy,width*.38,width*.38)},
+    const reveal = (!fromText && refract?.(canvas,next,book,focusX/innerWidth,focusY/innerHeight,timing.duration,link.tip)) || next.animate([
+      {clipPath:aperture(focusX,focusY,material.width*.52,material.height*.52)},
       {clipPath:aperture((ox+innerWidth/2)/2,(oy+innerHeight/2)/2,
         innerWidth*(vertical ? .19 : wide ? .85 : .49),innerHeight*(vertical ? .85 : wide ? .29 : .51)),offset:.62},
       {clipPath:aperture(innerWidth/2,innerHeight/2,innerWidth,innerHeight*.6)}

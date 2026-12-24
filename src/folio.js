@@ -1,3 +1,5 @@
+import { works } from './works.js'
+import { concordance } from './concordance.js'
 import { publication } from './publication.js'
 import { settlement, stations } from './settlement.js'
 import { procession } from './procession.js'
@@ -17,7 +19,13 @@ export function folio(c,book) {
   const previews = new Map()
   const paths = pages.map(passages)
   const stops = new Map()
-  const form = id => book.printed || (pages[id].use+hand)%5<2 ? strata : nacre
+  // A world has one material; crossing a link never swaps between the old
+  // relief and shell generators. A live site alternates plants and dispatches.
+  const form = id => {
+    const page=pages[id]
+    const live=page.depth ? page.use%2===0 : book.imprint%3!==1
+    return live ? works : book.printed ? strata : nacre
+  }
   function specimen(id,x,y,w,h,t,phase,thumbnail=false) {
     const page = pages[id]
     page.cut ??= opening(id)
@@ -27,12 +35,13 @@ export function folio(c,book) {
       if (!previews.has(id)) {
         const tile=document.createElement('canvas')
         tile.width=tile.height=320
-        form(id)(tile.getContext('2d'),book,id,320,320,0,0)
+        const ctx=tile.getContext('2d')
+        form(id)(ctx,book,id,320,320,0,0,writing(ctx,book))
         previews.set(id,tile)
       }
       const side=min(w,h)
       c.drawImage(previews.get(id),(w-side)/2,(h-side)/2,side,side)
-    } else form(id)(c,book,id,w,h,t,phase)
+    } else form(id)(c,book,id,w,h,t,phase,script)
     c.restore()
   }
 
@@ -57,7 +66,8 @@ export function folio(c,book) {
     const sweep = hand===2 && !narrow
     // Text advances in page-sized measures. The direction of reading
     // determines whether leaves are pulled up or turned across the screen.
-    let illustration
+    let illustration, margin
+    const refs=new Map()
     for (const i of [stage,stage+1]) {
       const part=flow[i]
       if (part==='fork' || part==='walk' || Math.abs(position-i)>=1) continue
@@ -72,11 +82,17 @@ export function folio(c,book) {
       } else {
         const gutter = !narrow && (book.binding===1 || book.binding===4) ? unit*.124 : 0
         if (book.binding===4) c.translate(gutter,0)
-        const picture=leaf(id,w-gutter,h,part,Math.abs(offset),phase,[dx,dy])
+        const picture=leaf(id,w-gutter,h,part,Math.abs(offset),phase,[dx,dy],links[selected])
+        const left=(book.binding===4 ? gutter : 0)-(sweep ? offset*w : 0)
+        const top=sweep ? 0 : offset*h
+        for (const [dest,rect] of picture.refs) {
+          const x=rect.x+left,y=rect.y+top
+          if (x>=0 && y>=0 && x+rect.w<=w && y+rect.h<=h) refs.set(dest,{...rect,x,y})
+        }
         if (part && Math.abs(offset)<.43) {
           illustration=picture
-          illustration.x+=(book.binding===4 ? gutter : 0)-(sweep ? offset*w : 0)
-          illustration.y+=sweep ? 0 : offset*h
+          illustration.x+=left
+          illustration.y+=top
         }
       }
       c.restore()
@@ -129,13 +145,17 @@ export function folio(c,book) {
       index=procession(c,book,page,w,h,max(0,min(1,(position-walk)/(last-walk))),phase,[dx,dy],specimen,word)
       c.restore()
     }
+    const vertical=!narrow && (book.binding===1 || book.binding===4)
+    if (refs.size && !fork && !slide) {
+      margin=concordance(c,book,word,page,w,h,refs,selected,vertical)
+    }
     return links.map((target,j)=>{
       const f=(j+.5)/links.length
       let x=w*(.06+.88*f), y=h-unit*.088
       if (narrow && links.length>4) {
         x=w*(.16+.34*(j%3)); y=h-(j<3 ? 1.65 : .55)*min(68,h*.1)
       }
-      if (!narrow && (book.binding===1 || book.binding===4)) {
+      if (vertical) {
         const right=book.binding===1
         x=right ? w-unit*.068 : unit*.068
         y=h*(.12+.78*f)
@@ -151,7 +171,8 @@ export function folio(c,book) {
       const side=unit*.205
       const hit = fork>.99 ? {x:u-side/2,y:v-side/2,w:side,h:side}
         : illustration?.subject===target ? illustration : null
-      return [x,y,{cell:slide>.99 ? cell : hit,guide,tip}]
+      if (margin) [x,y]=margin[j]
+      return [x,y,{cell:slide>.99 ? cell : hit,guide,tip,ref:refs.get(target),margin:margin?.[j]}]
     })
   }
   return {paint,opening}

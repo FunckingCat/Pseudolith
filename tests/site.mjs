@@ -268,6 +268,13 @@ async function exported(files, id, viewport) {
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
+          const crossref = page.locator('a:has(cite:visible)').first()
+          const chapter = await crossref.getAttribute('href')
+          await crossref.locator('cite').tap()
+          await artwork(page,chapter.slice(1,-5))
+          assert.equal(page.url(),url+'sample/'+chapter)
+          await page.goBack()
+          await artwork(page,'0')
           await page.evaluate(()=>scrollTo(0,innerHeight*Number(document.body.dataset.lastStop)))
           await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
           const leaf = page.locator('a').last()

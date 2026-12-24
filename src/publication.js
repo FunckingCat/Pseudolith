@@ -9,13 +9,14 @@ export function publication(c,book,script,specimen) {
   const {paper,ink,dye,foil,hand,pages}=book
   const text=typesetter(c,book,word)
 
-  function leaf(id,w,h,frame,t,phase,parallax) {
+  function leaf(id,w,h,frame,t,phase,parallax,active) {
+    const refs=new Map()
     const page=pages[id], narrow=w<h*1.03, unit=min(w,h)
     const pad=max(20,unit*(.047+.027*book.pen))
     const binding=(book.binding+hand+frame*page.direction+page.depth*(1+page.seed%3)+10)%5
     const count=book.vocabulary[id].length
     const column=w-2*pad
-    const body=min(23,max(14,unit*(.022+.005*book.orbit)))
+    const body=min(23,max(16,unit*(.022+.005*book.orbit)))
     const leading=body*(1.56+.31*book.bend)
     const [dx,dy]=parallax
     const subject=frame ? page.links[(frame-1+(page.parent===undefined ? 0 : 1))%page.links.length] : id
@@ -25,12 +26,12 @@ export function publication(c,book,script,specimen) {
     }
     const bodyBlock=(x,y,width,height,part)=>{
       const lines=min(7,Math.floor(height/leading))
-      if (lines>0) text(id,frame*4+part,x,y,width,min(body,width/7),lines)
+      if (lines>0) text(id,frame*4+part,x,y,width,min(body,width/7),lines,ink,refs,active)
     }
     let illustration
     const figure=(x,y,width,height)=>{
       const side=min(width,height)*.77
-      illustration={x:x+(width-side)/2,y:y+(height-side)/2,w:side,h:side,subject}
+      illustration={x:x+(width-side)/2,y:y+(height-side)/2,w:side,h:side,subject,refs}
       c.save()
       c.beginPath();c.rect(x,y,width,height);c.clip()
       if (book.printed || frame) sign(page.district,x+width*.52-dx,y+height*.48-dy,min(width,height)*.89,ink,.055)
@@ -90,7 +91,7 @@ export function publication(c,book,script,specimen) {
       } else if (binding===4) {
         c.fillStyle=ink;c.fillRect(0,0,w,h*.235)
         sign(subject,w*.19,h*.118,min(w*.2,h*.14),paper)
-        text(id,frame,pad+w*.32,pad+body,w*.68-2*pad,body,min(5,max(2,Math.floor((h*.235-pad)/leading))),paper)
+        text(id,frame,pad+w*.32,pad+body,w*.68-2*pad,body,min(5,max(2,Math.floor((h*.235-pad)/leading))),paper,refs,active)
         title(pad,h*.235+mast*.78,column,mast)
         figure(pad,h*.235+mast*1.52,column,lower-h*.235-mast*1.52)
       } else if (first) {
@@ -161,7 +162,7 @@ export function publication(c,book,script,specimen) {
       c.fillStyle=ink;c.fillRect(0,0,split,h)
       sign(subject,split*.5,h*.255,min(width*.67,h*.31),paper)
       rule(pad,h*.46,width-pad,3,foil)
-      text(id,frame+1,pad,h*.52,width-pad,min(body,width/9),max(2,min(6,Math.floor((lower-h*.52)/leading))),paper)
+      text(id,frame+1,pad,h*.52,width-pad,min(body,width/9),max(2,min(6,Math.floor((lower-h*.52)/leading))),paper,refs,active)
       title(split+pad,pad+head*.5,w-split-2*pad,head*.78)
       figure(split+pad,pad+head*1.04,w-split-2*pad,lower-pad-head)
     }
