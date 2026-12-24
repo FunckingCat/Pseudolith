@@ -4,7 +4,7 @@ import { stream } from './score.js'
 // the letters settling against them leave a clearing around each tributary.
 export function tide(c, book, sign, id, w, h, t) {
   const {pages,alphabet,pen,orbit,spread,lean,bend,ink,dye,foil,paper} = book
-  const {seed,links,scale,tilt} = pages[id]
+  const {seed,links,scale,tilt,parent,joints} = pages[id]
   const r = stream(seed)
   const vertical = (w<h) !== book.across
   const length = vertical ? h : w, width = vertical ? w : h
@@ -32,9 +32,9 @@ export function tide(c, book, sign, id, w, h, t) {
     return (depth+.14*Math.sin(phase))*direction*f*f*(3-2*f)
   }
   const openings = links.map((dest,i)=>{
-    const [joint] = alphabet[dest][1]
-    const x = length*(i+.5+joint[1]*.48)/links.length
-    return [x,bed(x)+(dest ? bank*branch(x) : 0)]
+    const joint = joints[i%joints.length]
+    const x = length*(.6*(i+.5)/links.length+.4*(.54+.82*joint.y))
+    return [x,bed(x)+(dest===parent ? 0 : bank*branch(x))]
   })
   const radius = Math.max(40,Math.min(96,Math.min(w,h)*.094))
   function channel(x) {
@@ -65,7 +65,7 @@ export function tide(c, book, sign, id, w, h, t) {
       const step = em*1.35
       for (let x=0;x<length;x+=step) {
         for (let j=0;j*step<branch(x);j++) {
-          sign(j%3 ? id : 0,x,bed(x)+side*(channel(x)+j*step),em,j%3 ? paper : foil)
+          sign(j%3 ? id : parent,x,bed(x)+side*(channel(x)+j*step),em,j%3 ? paper : foil)
         }
       }
       c.restore()

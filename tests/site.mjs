@@ -197,6 +197,20 @@ async function routes(page, url, names, id) {
   const returning = new Set(['index.html'])
   for (const to of returning) for (const [from, links] of graph) if (links.includes(to)) returning.add(from)
   assert.deepEqual(returning, reachable, 'No route back')
+
+  // Follow the visible return seals, not the browser history, from the deepest branch.
+  const depth = name => name==='index.html' ? 0 : 1+depth(graph.get(name)[0])
+  const deepest = names.reduce((a,b)=>depth(a)>depth(b) ? a : b)
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto(url+deepest)
+  for (let name=deepest; name!=='index.html';) {
+    await page.locator('a[aria-label="Home"],a[aria-label^="Return to page"]').click()
+    name = graph.get(name)[0]
+    await page.waitForURL(url+name)
+  }
+  await artwork(page,'0')
+  console.log(`Return seals: ${depth(deepest)} steps to cover`)
+
 }
 
 async function exported(files, id, viewport) {

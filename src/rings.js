@@ -6,37 +6,44 @@ const tau = Math.PI*2
 // control the registration of the split impression, their hooks cut out sectors.
 export function rings(c,book,sign,id,w,h,t) {
   const {ink,dye,foil,paper,alphabet,pen,spread,orbit,lean,pages} = book
-  const {links,seed,tilt,scale} = pages[id]
+  const {links,seed,tilt,scale,joints} = pages[id]
   const arms = alphabet[id].slice(1)
-  const joint = arms[0][0][1]
-  const groups = new Set(arms.map(arm=>arm[0][1])).size
-  const count = Math.min(links.length,groups+(id || spread>.6 ? 1 : 0))
   const wide = w>h
-  const extent = Math.max(w,h)/count
-  const unit = Math.min(w,h,extent*1.14)
+  const total = joints.reduce((sum,j)=>sum+j.weight,0)
   const registration = Math.exp(-115*(t-.5)**2)
   const gates = []
-  for (let k=0;k<count;k++) {
-    const arm = arms[k%arms.length]
-    const along = extent*(k+.5+.32*joint)
-    const across = Math.min(w,h)*(.5+arm[1][0]*(.26+.26*spread))
+  let edge = 0
+  for (const [k,joint] of joints.entries()) {
+    const arm = arms.find(line=>line[0][1]===joint.y)
+    const extent = Math.max(w,h)*(.55*joint.weight/total+.45/joints.length)
+    const unit = Math.min(w,h,extent*1.14)
+    const along = edge + extent*(.5+.22*joint.y)
+    const across = Math.min(w,h)*(.5+joint.x*.6+arm[1][0]*.2)
+    edge+=extent
     const cx = wide ? along : across, cy = wide ? across : along
     const r = stream(seed+k)
     const radius = Math.max(unit*(.185+.105*scale+.07*r()),Math.min(56,extent*.35))
-    const reach = count===1 ? unit*(.57+spread+.34*scale) : unit*(.46+.36*r())
-    const rotation = tilt+Math.sign(arm[1][0])*Math.PI*(t-.5)*(1+orbit)
-    for (let i=k;i<links.length;i+=count) {
-      const angle = rotation+tau*((i-k)/count+.22*arm[0][1])/Math.ceil((links.length-k)/count)
-      gates[i] = [cx+radius*Math.cos(angle),cy+radius*Math.sin(angle)]
-    }
+    const reach = joints.length===1 ? unit*(.57+spread+.34*scale) : unit*(.46+.36*r())
+    // Deep, heavily loaded joints compress the orbit across the short axis.
+    const squash = id ? .4+.6/(1+joint.weight) : 1
+    const axis = id ? tilt*.52+joint.y+t*lean : 0
+    const sx = wide ? 1.16 : squash, sy = wide ? squash : 1.16
     c.save()
     c.translate(cx,cy)
-    wheel(k ? links[k] : id, rotation, radius, reach, r)
+    c.rotate(axis)
+    c.scale(sx,sy)
+    const rotation = tilt+Math.sign(arm[1][0])*Math.PI*(t-.5)*(1+orbit)
+    for (let i=k;i<links.length;i+=joints.length) {
+      const angle = rotation+tau*((i-k)/joints.length+.22*arm[0][1])/Math.ceil((links.length-k)/joints.length)
+      const u = radius*Math.cos(angle)*sx, v = radius*Math.sin(angle)*sy
+      gates[i] = [cx+u*Math.cos(axis)-v*Math.sin(axis),cy+u*Math.sin(axis)+v*Math.cos(axis)]
+    }
+    wheel(k ? links[k%links.length] : id, rotation, radius, reach, unit, r)
     c.restore()
   }
   return gates
 
-  function wheel(glyph,rotation,radius,reach,r) {
+  function wheel(glyph,rotation,radius,reach,unit,r) {
     const hub = Math.max(12,unit*.06)
     const step = Math.max(14,unit*(.022+.048*pen))
     const gap = Math.max(34,unit*.076)

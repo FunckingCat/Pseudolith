@@ -23,9 +23,10 @@ function grain() {
 const texture = grain()
 
 function portal(target) {
+  const outward = target !== book.pages[id].parent
   const a = document.createElement('a')
   a.href = filename(target)
-  a.setAttribute('aria-label',target ? `Page ${target}` : 'Home')
+  a.setAttribute('aria-label',outward ? `Page ${target}` : target ? `Return to page ${target}` : 'Home')
   const mark = document.createElement('canvas')
   mark.style.position = 'absolute'
   mark.width = mark.height = 200
@@ -49,8 +50,8 @@ function portal(target) {
       c.fill(seal)
       c.stroke(seal)
       sign(target,50,35,34,mark)
-      c.lineWidth = target ? 4 : 6
-      c.stroke(new Path2D(target ? 'M37 70H65M56 61L65 70L56 79' : 'M67 59V71H33L44 60M33 71L44 82'))
+      c.lineWidth = outward ? 4 : 6
+      c.stroke(new Path2D(outward ? 'M37 70H65M56 61L65 70L56 79' : 'M67 59V71H33L44 60M33 71L44 82'))
       c.strokeStyle = active ? dye : ink
       c.lineWidth = 4
       const gap = active ? 0 : 6
@@ -66,7 +67,7 @@ function portal(target) {
     sign(target,50,42,33,color)
     c.strokeStyle = color
     c.lineWidth = 3.2
-    c.stroke(new Path2D(target ? 'M35 69H65M57 61L65 69L57 77' : 'M62 61V69H35M43 61L35 69L43 77'))
+    c.stroke(new Path2D(outward ? 'M35 69H65M57 61L65 69L57 77' : 'M62 61V69H35M43 61L35 69L43 77'))
     if (active) {
       c.lineWidth = 3
       c.strokeStyle = dye
@@ -99,7 +100,8 @@ function draw() {
   const side = Math.min(96,Math.max(58,Math.min(w,h)*.109),w/5,h/3)
   const placed = []
   for (const [j,a] of Array.from(nav.children).entries()) {
-    const [sx,sy] = anchors[Math.floor(j*anchors.length/nav.children.length)]
+    const [sx,sy,fold] = anchors[Math.floor(j*anchors.length/nav.children.length)]
+    a.fold = fold
     let x,y
     // Snap to the closest free site if a stroke extends off paper or hits a neighbour.
     let best = Infinity
@@ -148,10 +150,15 @@ async function enter(link,target) {
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
     const dx = Math.max(ox,innerWidth-ox), dy = Math.max(oy,innerHeight-oy)
     let aperture, end, pull
-    if (book.closed) {
+    if (link.fold) {
+      const {x,y,width:w,height:h} = link.fold
+      aperture = d => `inset(${y*d}px ${(innerWidth-x-w)*d}px ${(innerHeight-y-h)*d}px ${x*d}px)`
+      end = 0
+      pull = w<h ? 'scaleX(.2)' : 'scaleY(.2)'
+    } else if (book.closed) {
       aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
       end = Math.hypot(dx,dy)
-      pull = `rotate(${target ? 90 : -90}deg) scale(2)`
+      pull = `rotate(${target === book.pages[id].parent ? -90 : 90}deg) scale(2)`
     } else if (tidal) {
       const vertical = (innerWidth<innerHeight) !== book.across
       aperture = vertical ? d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
@@ -171,7 +178,7 @@ async function enter(link,target) {
     canvas.style.transformOrigin = `${ox}px ${oy}px`
     canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
     nav.animate([{opacity:1},{opacity:0}],{...timing,duration:180})
-    const reveal = next.animate([{clipPath:aperture(width*.3)},{clipPath:aperture(end)}],timing)
+    const reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
     try { await reveal.finished } catch { return } // History traversal cancelled this transition.
   }
   if (!preview) {

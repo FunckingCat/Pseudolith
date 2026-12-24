@@ -1,3 +1,4 @@
+import { folds } from './folds.js'
 import { rings } from './rings.js'
 import { tide } from './tide.js'
 import { stream } from './score.js'
@@ -138,6 +139,7 @@ export function studio(c, book) {
     c.fillStyle = paper
     c.fillRect(0,0,w,h)
     if (book.closed) return rings(c,book,sign,id,w,h,t)
+    if (book.folded) return folds(c,book,sign,id,w,h,t)
     if (book.tidal) return tide(c,book,sign,id,w,h,t)
     for (let i=n-1;i>=0;i--) {
       const a = angle + (polar ? tau*i/n : 0)

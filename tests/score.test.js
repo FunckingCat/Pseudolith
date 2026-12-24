@@ -19,9 +19,21 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 1 && links.length <= 4)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      if (id) assert(links.includes(0))
+      // A backward seal must always bring the visitor one step closer to the cover.
+      if (id) {
+        assert.equal(links[0],pages[id].parent)
+        assert(pages[id].parent < id)
+        assert(pages[pages[id].parent].links.includes(id))
+      }
       for (const dest of links) reached.add(dest)
     }
     assert.equal(reached.size,pages.length)
   }
+})
+
+test('stroke junctions can make both deep passages and broad entrances', () => {
+  const books = Array.from({length:100},(_,i)=>compose(`joint/${i}`))
+  assert(books.some(b=>b.pages[0].links.length===1))
+  assert(books.some(b=>b.pages[0].links.length===4))
+  assert(books.some(b=>b.pages.some(p=>p.parent>0 && !p.links.includes(0))))
 })

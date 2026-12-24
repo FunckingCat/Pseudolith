@@ -31,6 +31,20 @@ function letter(r, ribs, step, lean) {
   return paths
 }
 
+// Group arms by their attachment to the spine. Longer, hooked arms inherit
+// more of the page, while distinct joints open independent routes.
+function joints(letter) {
+  const groups = new Map()
+  for (const [start,end,hook] of letter.slice(1)) {
+    const [x,y] = start
+    const weight = Math.hypot(end[0]-x,end[1]-y)+(hook ? Math.abs(hook[1]-end[1]) : 0)
+    const joint = groups.get(y) || {x,y,weight:0}
+    joint.weight += .12+weight
+    groups.set(y,joint)
+  }
+  return [...groups.values()].sort((a,b)=>a.y-b.y)
+}
+
 export function compose(phrase) {
   let key = 2166136261
   for (const byte of new TextEncoder().encode(phrase.normalize('NFC'))) key = Math.imul(key ^ byte, 16777619)
@@ -48,21 +62,26 @@ export function compose(phrase) {
   const foil = color(15+int(80), 50+int(50), dark ? 50 : 64)
   const pages = Array.from({length: 3+int(6)}, (_, id) => ({
     seed: int(2**32), tilt: (r()-.5)*(.2+bend*3), scale: .58+r()*.64,
-    branches: 1+int(1+spread*5), links: id ? [0] : []
+    branches: 1+int(1+spread*5), joints:joints(alphabet[id]), links: []
   }))
-  // A rooted tree guarantees reachability. Some branches braid into a ring.
-  for (let i=1; i<pages.length; i++) {
-    const parents = pages.slice(0,i).filter(p => p.links.length < 4)
-    const parent = r() < spread ? parents[int(parents.length)] : parents.at(-1)
-    parent.links.push(i)
+  // Prefer a new level on narrow spines. Broad ones use the available forks first.
+  for (let i=1;i<pages.length;i++) {
+    const forks = pages.slice(0,i).filter((page,id)=>
+      page.links.length<4 && page.links.length-(id ? 1 : 0)<page.joints.length)
+    const branch = r()<spread ? forks[0] : forks.at(-1)
+    const parent = pages.indexOf(branch)
+    branch.links.push(i)
+    pages[i].parent = parent
+    pages[i].links.push(parent)
   }
-  for (const [i,page] of pages.entries()) {
-    const next = !i ? pages.length-1 : i === pages.length-1 ? 1 : i+1
-    if ((page.links.length < 2 || r() < orbit) && !page.links.includes(next) && page.links.length < 4) page.links.push(next)
+  // Neighbouring pages can form a circuit without replacing the way back.
+  for (let i=1;i<pages.length;i++) {
+    const page = pages[i], next = (i % (pages.length-1))+1
+    if (r()<orbit && page.links.length<4 && !page.links.includes(next)) page.links.push(next)
   }
   const tidal = bend > .7 || (spread > .63 && orbit < .35)
   const across = orbit>.58 || lean<-.11
-  const joints = new Set(alphabet[0].slice(1).map(arm=>arm[0][1]))
-  const closed = tidal && joints.size === 1
-  return {version:3, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  const closed = tidal && pages[0].joints.length === 1
+  const folded = tidal && pages[0].joints.length>=4
+  return {version:4, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
 }
