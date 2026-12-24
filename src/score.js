@@ -123,6 +123,6 @@ export function compose(phrase) {
     page.axis = r()*.38+.31
     page.direction = r()<.5 ? -1 : 1
   }
-  return {version:9, levels, printed, hand, masonry, sky, haze, basalt, fire, dusk,
+  return {version:10, levels, printed, hand, masonry, sky, haze, basalt, fire, dusk,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

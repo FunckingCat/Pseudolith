@@ -183,24 +183,24 @@ async function enter(link,target) {
     next.height = canvas.height
     const c = next.getContext('2d')
     c.scale(next.width/innerWidth,next.height/innerHeight)
-    const {paint} = folio(c,book)
+    const {paint,opening} = folio(c,book)
     const anchors = paint(target,innerWidth,innerHeight,0)
     c.fillStyle = texture
     c.fillRect(0,0,innerWidth,innerHeight)
     document.body.append(next)
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
-    const use = book.pages[target].use
-    const radius = Math.hypot(Math.max(ox,innerWidth-ox),Math.max(oy,innerHeight-oy))
-    const aperture = use==='sky' || use==='relic'
-      ? [`circle(${width*.42}px at ${ox}px ${oy}px)`,`circle(${radius}px at ${ox}px ${oy}px)`]
-      : [`inset(${oy}px ${innerWidth-ox}px ${innerHeight-oy}px ${ox}px)`, 'inset(0px 0px 0px 0px)']
+    const outline = opening(target)
+    const aperture = (x,y,w,h) => `polygon(${outline.map(([u,v])=>`${x+w*u}px ${y+h*v}px`).join(',')})`
+    const vertical = book.hand===1
+    const wide = book.hand===2
     canvas.style.transformOrigin = `${ox}px ${oy}px`
     canvas.animate([{transform:'none'}, {transform:target===book.pages[id].parent ? 'scale(.76)' : 'scale(1.7)',opacity:.12}],timing)
-    const reveal = book.printed ? next.animate([
-      {clipPath:'inset(0 100% 0 0)',transform:'translateX(6%)'},
-      {clipPath:'inset(0 0 0 0)',transform:'translateX(3%)',offset:.65},
-      {clipPath:'inset(0 0 0 0)',transform:'translateX(0)'}
-    ],timing) : next.animate({clipPath:aperture},timing)
+    const reveal = next.animate([
+      {clipPath:aperture(ox,oy,width*.38,width*.38)},
+      {clipPath:aperture((ox+innerWidth/2)/2,(oy+innerHeight/2)/2,
+        innerWidth*(vertical ? .19 : wide ? .85 : .49),innerHeight*(vertical ? .85 : wide ? .29 : .51)),offset:.62},
+      {clipPath:aperture(innerWidth/2,innerHeight/2,innerWidth,innerHeight*.6)}
+    ],timing)
     const routes = book.pages[target].links
     const branch = book.pages[target].parent===id || book.pages[id].parent===target
     const mate = branch ? routes.indexOf(id) : -1

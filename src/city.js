@@ -152,7 +152,7 @@ export function city(c,book,id,w,h,t,sign) {
 
 // The institution seen from inside: the doors, banners and canopy are
 // projected towards the same vanishing point as the offering on the dais.
-export function hall(c,book,id,w,h,t,sign) {
+export function hall(c,book,id,w,h,t,sign,section) {
   const {basalt,haze,sky,fire,dye,masonry,pages} = book
   const page = pages[id], r = stream(pages[page.district].seed)
   const cx = w*(.45+.1*r()), cy = h*(.51+.08*r()), unit=Math.min(w,h)
@@ -165,17 +165,54 @@ export function hall(c,book,id,w,h,t,sign) {
     c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+j*unit*.33,h); c.stroke()
   }
   const radius = unit*(.19+.13*r())
-  const light = c.createLinearGradient(0,cy-radius*2,0,cy)
+  const light = c.createLinearGradient(0,-1,0,1)
   light.addColorStop(0,sky); light.addColorStop(1,fire)
-  c.fillStyle=light
-  c.beginPath()
-  c.moveTo(cx-radius,cy)
-  c.lineTo(cx-radius,cy-radius)
-  if (masonry%2) c.arc(cx,cy-radius,radius,Math.PI,0)
-  else { c.lineTo(cx,cy-radius*2.15); c.lineTo(cx+radius,cy-radius) }
-  c.lineTo(cx+radius,cy); c.fill()
-  sign(page.district,cx,cy-radius*1.14,radius*.58,basalt)
-  for (let i=0;i<8;i++) {
+  const opening = new Path2D()
+  for (const [x,y] of section) opening.lineTo(x,y)
+  opening.closePath()
+  const crown = cy-radius*.96
+  const stretch = book.hand===1 ? .7 : book.hand===2 ? 1.53 : 1.1
+  const rings = 3+masonry
+  for (let j=rings;j>=0;j--) {
+    c.save()
+    c.translate(cx,crown)
+    const size = radius*(1+j*(.094+t*.08))
+    c.scale(size*stretch,size)
+    if (book.hand===2) c.rotate(book.lean*j*.52)
+    if (!j) {
+      c.clip(opening)
+      c.fillStyle=light
+      c.fillRect(-1,-1,2,2)
+    } else {
+      c.strokeStyle = j===1 ? fire : j%2 ? sky : haze
+      c.lineWidth = j%2 ? .07 : .009
+      c.stroke(opening)
+    }
+    c.restore()
+  }
+  sign(page.district,cx,crown,radius*.53,basalt)
+  const colonnade = book.hand===1 || book.hand===2
+  if (!colonnade) {
+    // The low galleries carry either cable-suspended lamps or an angular stair.
+    for (const side of [-1,1]) {
+      for (let i=0;i<7;i++) {
+        const f=(i+.5)/7
+        const x=cx+side*w*(.23+.28*f), y=cy+h*(.12+f*.23)
+        if (book.hand===0) {
+          const drop=cy*(.28+f*.7+.21*Math.sin(f*9+t*2))
+          c.fillStyle=haze; c.fillRect(x,0,1,drop)
+          c.fillStyle=fire; c.beginPath(); c.arc(x,drop,unit*(.006+f*.016),0,tau); c.fill()
+          c.strokeStyle=sky; c.lineWidth=2; c.beginPath(); c.ellipse(x,y,unit*.056,unit*.01,0,0,tau); c.stroke()
+        } else {
+          const width = w*(.06+i*.006)
+          c.fillStyle=basalt; c.fillRect(x-width/2,cy-h*.025*i,width,y-cy+h*.025*i)
+          c.fillStyle=dye; c.fillRect(x-width/2,cy-h*.025*i,width,3)
+          c.fillStyle=sky; c.fillRect(x-side*width*.4,cy-h*.025*i,width*.12,y-cy+h*.025*i)
+        }
+      }
+    }
+  }
+  for (let i=0;colonnade && i<8;i++) {
     const z = .15*Math.pow(1.42,i+t*.6)
     const height=z*h, bottom=cy+height*.3
     for (const side of [-1,1]) {

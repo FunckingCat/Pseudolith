@@ -122,12 +122,27 @@ export function writing(c,book) {
     return profiles[glyph]={left,right}
   }
 
-  function word(id,x,y,size,color,count=4,limit=count*size) {
+  function letter(id,i) {
     const step = strides[(id+Math.floor(orbit*4))&3]
+    return (index(id)+i*step)&31
+  }
+
+  function arc(id,cx,cy,rx,ry,size,color,count) {
+    for (let j=0;j<count;j++) {
+      const a = (j-(count-1)/2)*size*1.14/rx
+      c.save()
+      c.translate(cx+rx*Math.sin(a),cy-ry*Math.cos(a)-size*.68)
+      c.rotate(a*.8)
+      draw(letter(id,j),0,0,size,size,color)
+      c.restore()
+    }
+  }
+
+  function word(id,x,y,size,color,count=4,limit=count*size) {
     const run = []
     let advance = 0
     for (let i=0;i<count;i++) {
-      const glyph = (index(id)+i*step)&31
+      const glyph = letter(id,i)
       const width = [.96,.66+spread*.18,.62+(glyph%4)*.11,.86][hand]
       const current = profile(glyph)
       const prev = run.at(-1)
@@ -151,5 +166,23 @@ export function writing(c,book) {
     }
     return units*em
   }
-  return {sign,word}
+  // The cut of the first letter also defines the section of a vaulted room.
+  // Retain a clear core through narrow strokes and gaps between diacritics.
+  function opening(id) {
+    const {left,right} = profile(index(id))
+    const outline = []
+    for (const side of [-1,1]) {
+      const edge = side===1 ? right : left
+      for (let i=0;i<16;i++) {
+        const j = side===1 ? i : 15-i
+        const y = (j+.5)/8-1
+        const reach = Math.max(.28,side*(edge[j]-.5)*2)
+        const x = side*(.35+.65*reach)
+        if (hand===3) outline.push([x,y-1/16*side],[x,y+1/16*side])
+        else outline.push([x,y])
+      }
+    }
+    return outline
+  }
+  return {sign,word,opening,arc}
 }

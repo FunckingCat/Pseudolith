@@ -42,7 +42,7 @@ function observatory(c,book,id,w,h,t,sign) {
 
 export function folio(c,book) {
   const {pages,paper,ink,dye,fire,basalt,hand,orbit,spread} = book
-  const {sign,word} = writing(c,book)
+  const {sign,word,opening,arc} = writing(c,book)
 
   function plate(use,id,x,y,w,h,t) {
     c.save()
@@ -58,7 +58,7 @@ export function folio(c,book) {
     if (book.printed && use==='port') press(c,book,id,w,h,t,sign)
     else if (use==='sky') observatory(c,book,id,w,h,t,sign)
     else if (use==='hall') {
-      const [x,y] = hall(c,book,id,w,h,t,sign)
+      const [x,y] = hall(c,book,id,w,h,t,sign,opening(id))
       const subject = pages[id].links.find(j=>pages[j].use==='relic')
       if (subject!==undefined) {
         const size = Math.min(w,h)*(.22+.12*t)
@@ -84,6 +84,36 @@ export function folio(c,book) {
     return landmarks
   }
 
+  // Enclosed writing reads around the edge of a single cut-out. Follow its
+  // perimeter, allowing a clear cap of paper above the image.
+  function surround(id,w,h,t,slots=pages[id].links.length) {
+    const page = pages[id], unit = Math.min(w,h)
+    const portrait = h>w
+    const cx = w*(portrait ? .5 : .41+.18*page.axis)
+    const cy = h*(portrait ? .49 : .52)
+    const rx = Math.min(.38*w,.52*h), ry = Math.min(.335*h,.49*w)
+    const edge = opening(id).map(([x,y])=>[cx+rx*x,cy+ry*y])
+    const loop = new Path2D()
+    for (const [x,y] of edge) loop.lineTo(x,y)
+    loop.closePath()
+    c.save()
+    c.clip(loop)
+    plate(page.use,id,cx-rx,cy-ry,rx*2,ry*2,t)
+    c.restore()
+    c.lineWidth=unit*.003; c.strokeStyle=ink; c.stroke(loop)
+    const count = 3+page.seed%3, step = Math.min(unit*.104,rx*1.35/count)
+    arc(id,cx,cy,rx,ry,step,ink,count)
+    const y = cy+ry+step*.65
+    word(page.district+9,cx-step*1.1,y,step*.42,ink,4)
+    return Array.from({length:slots},(_,j)=>{
+      const side = j%2 ? 1 : -1
+      const row = Math.floor(j/2)
+      const x = cx+side*rx*1.075
+      const y = cy+ry*(row ? .55 : -.25)
+      return [x,y]
+    })
+  }
+
   function paint(id,w,h,t) {
     const page = pages[id], {links,use,district,depth} = page
     const unit = Math.min(w,h), narrow = w<h*.94
@@ -106,59 +136,72 @@ export function folio(c,book) {
     c.fillStyle = paper; c.fillRect(0,0,w,h)
     c.save()
     c.translate(0,-lift)
-    const landmarks = plate(use,id,px,py,imageW,ph,Math.min(1,t*2.7))
-    if (book.printed) {
-      c.fillStyle=dye
-      c.fillRect(textX,pad*.47,Math.min(textW*.31,unit*.18),Math.max(3,unit*.008))
-      c.fillStyle=ink
-      c.fillRect(textX+Math.min(textW*.31,unit*.18)+6,pad*.47,unit*.028,Math.max(3,unit*.008))
-    }
-    if (wide) {
-      const shade=c.createLinearGradient(0,0,0,h*.4)
-      shade.addColorStop(0,basalt); shade.addColorStop(1,'transparent')
-      c.fillStyle=shade; c.fillRect(0,0,w,h*.4)
-    }
-    // Names are stable. The colophon identifies the district and the class
-    // of document, not another shortened copy of the page title.
-    const headingY = split ? h*.345 : Math.min(h*.147,pad+title*.64)
-    const vertical = hand===1 && split
-    const caption = Math.max(13,Math.min(23,title*.36,textW/8))
+    let landmarks
+    const enclosed = hand===0 && (depth%2===0 || use==='hall')
     const category = {port:3,hall:5,sky:9,relic:13,record:17}[use]
-    const line = (x,y,width) => {
-      const first = word(id+category,x,y,caption,color,3,width*.44)
-      word(id+category+11,x+first+caption*.84,y,caption,color,2,width*.31)
-    }
-    if (vertical) {
-      c.save()
-      c.translate(textX+title*.55,h*.235)
-      c.rotate(Math.PI/2)
-      word(id,0,0,title,color,count,h*.41)
-      c.restore()
-    } else word(id,textX,headingY,title,color,count,textW-(split ? 0 : 54))
-    if (split) {
-      if (depth) sign(district,textX+textW-17,pad+16,31,color)
-      word(24+book.masonry,textX,pad+16,caption*.93,color,3,Math.max(28,textW-46))
-      if (vertical) {
-        const margin = textX+title*1.35
-        c.fillStyle=ink; c.fillRect(margin,h*.235,1,h*.41)
-        line(margin+caption,headingY,Math.max(36,textW-title*1.35-caption))
-      } else {
-        c.fillStyle = ink; c.fillRect(textX,h*.495,textW,1)
-        line(textX,h*.56,textW)
-      }
+    if (enclosed) {
+      landmarks = surround(id,w,h,Math.min(1,t*2.7))
     } else {
-      sign(district,textX+textW-20,headingY,Math.min(40,title*.75),color)
-      if (wide || headingY+title*.69+caption<py) line(textX,headingY+title*.83,textW)
+      landmarks = plate(use,id,px,py,imageW,ph,Math.min(1,t*2.7))
+      if (book.printed) {
+        c.fillStyle=dye
+        c.fillRect(textX,pad*.47,Math.min(textW*.31,unit*.18),Math.max(3,unit*.008))
+        c.fillStyle=ink
+        c.fillRect(textX+Math.min(textW*.31,unit*.18)+6,pad*.47,unit*.028,Math.max(3,unit*.008))
+      }
+      if (wide) {
+        const shade=c.createLinearGradient(0,0,0,h*.4)
+        shade.addColorStop(0,basalt); shade.addColorStop(1,'transparent')
+        c.fillStyle=shade; c.fillRect(0,0,w,h*.4)
+      }
+      // Names are stable. The colophon identifies the district and the class
+      // of document, not another shortened copy of the page title.
+      const headingY = split ? h*.345 : Math.min(h*.147,pad+title*.64)
+      const vertical = hand===1 && split
+      const caption = Math.max(13,Math.min(23,title*.36,textW/8))
+      const line = (x,y,width) => {
+        const first = word(id+category,x,y,caption,color,3,width*.44)
+        word(id+category+11,x+first+caption*.84,y,caption,color,2,width*.31)
+      }
+      if (vertical) {
+        c.save()
+        c.translate(textX+title*.55,h*.235)
+        c.rotate(Math.PI/2)
+        word(id,0,0,title,color,count,h*.41)
+        c.restore()
+      } else word(id,textX,headingY,title,color,count,textW-(split ? 0 : 54))
+      if (split) {
+        if (depth) sign(district,textX+textW-17,pad+16,31,color)
+        word(24+book.masonry,textX,pad+16,caption*.93,color,3,Math.max(28,textW-46))
+        if (vertical) {
+          const margin = textX+title*1.35
+          c.fillStyle=ink; c.fillRect(margin,h*.235,1,h*.41)
+          line(margin+caption,headingY,Math.max(36,textW-title*1.35-caption))
+        } else {
+          c.fillStyle = ink; c.fillRect(textX,h*.495,textW,1)
+          line(textX,h*.56,textW)
+        }
+      } else {
+        sign(district,textX+textW-20,headingY,Math.min(40,title*.75),color)
+        if (wide || headingY+title*.69+caption<py) line(textX,headingY+title*.83,textW)
+      }
     }
     c.restore()
 
     // Scrolling into the inventory changes the role of the selected landmark.
     // It becomes an imprint beside the linked instrument or the record of its use.
-    if (lift>0) {
+    const subject = links.find(k=>pages[k].depth>depth) ?? page.parent
+    let inventory
+    if (lift>0 && hand===0) {
       c.save()
       c.translate(0,h-lift)
       c.fillStyle=paper; c.fillRect(0,0,w,h)
-      const subject = links.find(k=>pages[k].depth>depth) ?? page.parent
+      inventory = surround(subject,w,h,t,links.length)
+      c.restore()
+    } else if (lift>0) {
+      c.save()
+      c.translate(0,h-lift)
+      c.fillStyle=paper; c.fillRect(0,0,w,h)
       const next = pages[subject]
       const insetW = narrow ? w-2*pad : w*.54
       const insetH = narrow ? h*.55 : h*.78
@@ -180,14 +223,16 @@ export function folio(c,book) {
       const f = (j+.5)/links.length
       let x = rail ? textX+textW*f : w*(.09+.82*f)
       let y = rail ? h*.8 : h-pad-Math.min(unit*.07,53)
-      if (landmarks && !narrow && !id) {
+      if (enclosed) {
+        [x,y] = landmarks[j]
+      } else if (landmarks && !narrow && !id) {
         x = px+landmarks[j][0]
         y = py+landmarks[j][1]
       }
-      const tx = w*(.07+.86*f), ty=h*.91
-      x+=(tx-x)*t; y+=(ty-y)*t
+      const [tx,ty] = inventory ? inventory[j] : [w*(.07+.86*f),h*.91]
+      x+=(tx-x)*lift/h; y+=(ty-y)*lift/h
       return [x,y,{guide:f=>[x+(w*page.axis-x)*f,y+(h*.43-y)*f]}]
     })
   }
-  return {paint}
+  return {paint,opening}
 }
