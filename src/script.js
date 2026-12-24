@@ -128,12 +128,17 @@ export function writing(c,book) {
   }
 
   function arc(id,cx,cy,rx,ry,size,color,count) {
+    // Leave room for the corners of a rotated glyph, including its diacritic.
+    const top = cy+ry*Math.min(...opening(id).map(([,y])=>y))
+    const gap = Math.max(6,size*.19)
+    const em = Math.min(size,(top-2*gap)/1.82)
     for (let j=0;j<count;j++) {
-      const a = (j-(count-1)/2)*size*1.14/rx
+      const a = (j-(count-1)/2)*em*1.23/rx
+      const rise = .32*em*Math.cos(Math.PI*(j/(count-1)-.5))
       c.save()
-      c.translate(cx+rx*Math.sin(a),cy-ry*Math.cos(a)-size*.68)
-      c.rotate(a*.8)
-      draw(letter(id,j),0,0,size,size,color)
+      c.translate(cx+rx*Math.sin(a),top-gap-em*.71-rise)
+      c.rotate(a*.55)
+      draw(letter(id,j),0,0,em,em,color)
       c.restore()
     }
   }

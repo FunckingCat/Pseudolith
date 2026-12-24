@@ -91,7 +91,7 @@ export function folio(c,book) {
     const portrait = h>w
     const cx = w*(portrait ? .5 : .41+.18*page.axis)
     const cy = h*(portrait ? .49 : .52)
-    const rx = Math.min(.38*w,.52*h), ry = Math.min(.335*h,.49*w)
+    const rx = Math.min(.38*w,.52*h), ry = Math.min(.318*h,.49*w)
     const edge = opening(id).map(([x,y])=>[cx+rx*x,cy+ry*y])
     const loop = new Path2D()
     for (const [x,y] of edge) loop.lineTo(x,y)
@@ -108,8 +108,10 @@ export function folio(c,book) {
     return Array.from({length:slots},(_,j)=>{
       const side = j%2 ? 1 : -1
       const row = Math.floor(j/2)
-      const x = cx+side*rx*1.075
-      const y = cy+ry*(row ? .55 : -.25)
+      const y = cy+ry*(row ? .47 : -.28)
+      const sideEdge = edge.filter(([x])=>(x-cx)*side>0)
+      const nearest = sideEdge.reduce((a,b)=>Math.abs(a[1]-y)<Math.abs(b[1]-y) ? a : b)
+      const x = nearest[0]+side*unit*.063
       return [x,y]
     })
   }
@@ -137,7 +139,7 @@ export function folio(c,book) {
     c.save()
     c.translate(0,-lift)
     let landmarks
-    const enclosed = hand===0 && (depth%2===0 || use==='hall')
+    const enclosed = hand===0
     const category = {port:3,hall:5,sky:9,relic:13,record:17}[use]
     if (enclosed) {
       landmarks = surround(id,w,h,Math.min(1,t*2.7))
