@@ -13,11 +13,11 @@ test('all destinations are distinct, reachable and have a route home', () => {
   for (let i=0; i<500; i++) {
     const {pages} = compose(`sample/${i}`)
     const reached = new Set([0])
-    assert(pages.length >= 16 && pages.length <= 32)
+    assert(pages.length >= 24 && pages.length <= 48)
     const distance = [0]
     for (const id of reached) {
       const {links} = pages[id]
-      assert(links.length >= 1 && links.length <= 4)
+      assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
       // A backward seal must always bring the visitor one step closer to the cover.
@@ -32,18 +32,18 @@ test('all destinations are distinct, reachable and have a route home', () => {
       }
     }
     assert.equal(reached.size,pages.length)
-    assert(Math.max(...distance)>=6, 'A shortcut collapsed the depth')
+    assert(Math.max(...distance)>=9 && Math.max(...distance)<=16, 'A shortcut collapsed the depth')
     for (const [i,page] of pages.entries()) {
       assert.equal(page.depth,distance[i])
-      if (page.depth<6) assert(page.links.some(j=>distance[j]>page.depth),'Dead end near the cover')
+      if (page.depth<9) assert(page.links.some(j=>distance[j]>page.depth),'Dead end near the cover')
     }
   }
 })
 
 test('stroke junctions can make both deep passages and broad entrances', () => {
   const books = Array.from({length:100},(_,i)=>compose(`joint/${i}`))
-  assert(books.some(b=>b.pages[0].links.length===1))
-  assert(books.some(b=>b.pages[0].links.length===4))
+  assert(books.some(b=>b.pages[0].links.length===3))
+  assert(books.some(b=>b.pages[0].links.length===6))
   assert(books.some(b=>b.pages.some(p=>p.parent>0 && !p.links.includes(0))))
 })
 

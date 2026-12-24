@@ -1,3 +1,5 @@
+import { lens } from './refraction.js'
+import { writing } from './script.js'
 import { folio } from './folio.js'
 import { filename, stream } from './score.js'
 
@@ -16,12 +18,20 @@ function grain() {
   const c = tile.getContext('2d'), pixels = c.createImageData(192,192), r = stream(807)
   for (let i=0;i<pixels.data.length;i+=4) {
     pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = r()<.5 ? 255 : 0
-    pixels.data[i+3] = r()*(pen<.4 ? 25 : 14)
+    pixels.data[i+3] = r()*(book.hand===2 ? 52 : pen<.4 ? 29 : 19)
   }
   c.putImageData(pixels,0,0)
   return ctx.createPattern(tile,'repeat')
 }
 const texture = grain()
+function grainWash(c,w,h) {
+  c.save()
+  c.fillStyle = texture
+  const pitch = book.hand===2 ? 1.65 : 1
+  c.scale(pitch,pitch)
+  c.fillRect(0,0,w/pitch,h/pitch)
+  c.restore()
+}
 
 function seal(child) {
   const {joints} = book.pages[child]
@@ -53,23 +63,13 @@ function seal(child) {
   return contour
 }
 
-// A pictogram names the linked section; the arrow indicates direction.
-const signs = {
-  port:'M24 50V32H33V50M33 50V21H44V50M44 50V36H53V50M53 50V26H67V50M67 50V39H76V50M21 51H79',
-  hall:'M27 50V34L50 17L73 34V50M39 50V33H61V50M25 51H75',
-  relic:'M41 18H59L55 27Q78 35 58 51H42Q22 35 45 27ZM34 35H66',
-  sky:'M65 35A15 15 0 1 1 35 35A15 15 0 1 1 65 35M27 48Q26 42 39 36M61 29Q87 18 67 31T27 48',
-  record:'M30 20H58V51H30ZM43 20V15H70V45H58M37 30H52M37 39H48'
-}
-
 function portal(target) {
-  const direction = book.pages[target].depth-book.pages[id].depth
+  const direction = book.pages[id].parent===target ? -1 : book.pages[target].depth>book.pages[id].depth ? 1 : 0
   const outward = direction>=0
   const a = document.createElement('a')
   a.href = filename(target)
   const label = direction===0 ? 'Adjacent page' : outward ? 'Page' : 'Return to page'
-  const role = book.pages[target].use
-  a.setAttribute('aria-label',target ? `${label} ${target}: ${role}` : 'Home')
+  a.setAttribute('aria-label',!target && !outward ? 'Home' : `${label} ${target}`)
   const mark = document.createElement('canvas')
   mark.style.position = 'absolute'
   mark.width = mark.height = 200
@@ -77,6 +77,7 @@ function portal(target) {
   c.scale(2,2)
   // The same pictogram and outline mark both ends of a branch.
   const child = outward ? target : id
+  const {sign} = writing(c,book)
   const contour = seal(child)
   function highlight(active) {
     if (busy) return
@@ -88,8 +89,7 @@ function portal(target) {
     c.lineWidth = 3
     c.strokeStyle = fg
     c.stroke(contour)
-    c.lineWidth = 3.5
-    c.stroke(new Path2D(signs[book.pages[child].use]))
+    sign(child,50,37,33,fg)
     c.lineWidth = outward ? 4 : 5
     c.strokeStyle = fg
     const arrow = direction===0 ? 'M33 67H67M40 60L33 67L40 74M60 60L67 67L60 74'
@@ -107,6 +107,9 @@ function portal(target) {
   a.onblur = a.onmouseleave = () => highlight(a.matches(':focus-visible,:hover'))
   highlight(false)
   a.append(mark)
+  const hit = document.createElement('span')
+  hit.style.position = 'absolute'
+  a.append(hit)
   a.onclick = event => {
     if (!preview && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return
     event.preventDefault()
@@ -122,18 +125,24 @@ function draw() {
   pending = 0
   const w = innerWidth, h = innerHeight, ratio = Math.min(2, devicePixelRatio)
   if (!w || !h || busy) return
-  canvas.width = w*ratio
-  canvas.height = h*ratio
-  ctx.scale(ratio,ratio)
-  const t = scrollY / (document.body.offsetHeight-h)
-  const anchors = paint(id,w,h,t)
-  ctx.fillStyle = texture
-  ctx.fillRect(0,0,w,h)
-  const side = Math.min(88,Math.max(62,Math.min(w,h)*.105),w/5,h/3)
+  if (canvas.width!==Math.floor(w*ratio) || canvas.height!==Math.floor(h*ratio)) {
+    canvas.width = w*ratio
+    canvas.height = h*ratio
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0)
+  const t = Math.max(0,Math.min(1,scrollY/(document.body.offsetHeight-h)))
+  const anchors = paint(id,w,h,t,reduced.matches ? 0 : performance.now()/1000,parallax)
+  grainWash(ctx,w,h)
+  const side = Math.min(88,Math.max(62,Math.min(w,h)*.105),w/6.6,h/5)
   const positions = layout(anchors,nav.children.length,w,h,side)
   for (const [j,a] of Array.from(nav.children).entries()) {
     const [x,y,sx,sy,path] = positions[j]
     a.guide = path.guide
+    const hit = a.lastElementChild
+    if (path.cell) {
+      const {x:cx,y:cy,w:width,h:height} = path.cell
+      hit.style.cssText = `position:absolute;left:${cx-x+side/2}px;top:${cy-y+side/2}px;width:${width}px;height:${height}px`
+    } else hit.style.display = 'none'
     a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
     ctx.strokeStyle = ink
     ctx.lineWidth = 1
@@ -168,6 +177,7 @@ function layout(anchors,count,w,h,side) {
 
 function show(target) {
   id = target
+  parallax = [0,0]
   document.body.dataset.page = id
   nav.replaceChildren(...book.pages[id].links.map(portal))
   draw()
@@ -184,9 +194,8 @@ async function enter(link,target) {
     const c = next.getContext('2d')
     c.scale(next.width/innerWidth,next.height/innerHeight)
     const {paint,opening} = folio(c,book)
-    const anchors = paint(target,innerWidth,innerHeight,0)
-    c.fillStyle = texture
-    c.fillRect(0,0,innerWidth,innerHeight)
+    const anchors = paint(target,innerWidth,innerHeight,0,reduced.matches ? 0 : performance.now()/1000)
+    grainWash(c,innerWidth,innerHeight)
     document.body.append(next)
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
     const outline = opening(target)
@@ -195,7 +204,8 @@ async function enter(link,target) {
     const wide = book.hand===2
     canvas.style.transformOrigin = `${ox}px ${oy}px`
     canvas.animate([{transform:'none'}, {transform:target===book.pages[id].parent ? 'scale(.76)' : 'scale(1.7)',opacity:.12}],timing)
-    const reveal = next.animate([
+    refract ??= lens()
+    const reveal = refract?.(canvas,next,book,ox/innerWidth,oy/innerHeight,timing.duration) || next.animate([
       {clipPath:aperture(ox,oy,width*.38,width*.38)},
       {clipPath:aperture((ox+innerWidth/2)/2,(oy+innerHeight/2)/2,
         innerWidth*(vertical ? .19 : wide ? .85 : .49),innerHeight*(vertical ? .85 : wide ? .29 : .51)),offset:.62},
@@ -245,7 +255,7 @@ async function enter(link,target) {
 function reset() {
   busy = false
   nav.style.zIndex = ''
-  document.querySelector('body > canvas:last-child')?.remove()
+  for (const layer of document.querySelectorAll('body > canvas:not(:first-child)')) layer.remove()
   document.getAnimations().forEach(animation=>animation.cancel())
 }
 function redraw() {
@@ -260,5 +270,16 @@ if (preview) {
   }
 }
 onpageshow = event => { reset(); if (event.persisted) redraw() }
+let refract
+let parallax = [0,0]
+onpointermove = event => {
+  if (busy || reduced.matches || event.pointerType!=='mouse') return
+  parallax=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5]
+  redraw()
+}
+document.onpointerleave = () => { parallax=[0,0]; redraw() }
 onresize = onscroll = redraw
 show(id)
+setInterval(()=>{
+  if (!busy && !reduced.matches && !document.hidden && innerWidth && scrollY<innerHeight*1.9 && (!preview || frameElement?.offsetHeight)) redraw()
+},66)

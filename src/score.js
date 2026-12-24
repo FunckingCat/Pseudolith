@@ -60,23 +60,29 @@ export function compose(phrase) {
   const ink = color(15, 20+int(50), dark ? 90 : 7)
   const dye = color(140+int(85), 85+int(16), dark ? 57+int(19) : 37+int(14))
   const foil = color(15+int(80), 50+int(50), dark ? 50 : 64)
-  const pages = Array.from({length: 16+int(17)}, (_, id) => ({
+  const pages = Array.from({length: 24+int(25)}, (_, id) => ({
     seed: int(2**32), tilt: (r()-.5)*(.2+bend*3), scale: .58+r()*.64,
-    branches: 1+int(1+spread*5), joints:joints(alphabet[id]), depth:0, links: []
+    branches: 1+int(1+spread*5), spine:alphabet[id%32], joints:joints(alphabet[id%32]), depth:0, links: []
   }))
+  for (const page of pages.slice(32)) {
+    page.spine = letter(stream(page.seed),ribs,step,lean)
+    page.joints = joints(page.spine)
+  }
   // Grow a deep spine, then use spare joints for smaller tributaries. At
   // most one level can be gained on any edge, including the lateral links.
-  const levels = 7+int(6)
+  const levels = 9+int(8)
+  const entrances = 3+int(4)
   for (let i=1;i<pages.length;i++) {
     let parent = i-1
-    if (i>levels) {
+    if (i>levels && i<levels+entrances) parent = 0
+    else if (i>levels) {
       const forks = pages.slice(0,i).filter((page,id)=>page.depth<levels &&
-        page.links.length<4 && page.links.length-(id ? 1 : 0)<page.joints.length)
+        id>0 && page.links.length<5 && page.links.length-1<page.joints.length)
       if (forks.length) {
         const fork = r()<spread ? forks[0] : forks[int(forks.length)]
         parent = pages.indexOf(fork)
       } else {
-        parent = pages.findIndex(page=>page.depth<levels && page.links.length<4)
+        parent = pages.findIndex((page,id)=>id>0 && page.depth<levels && page.links.length<5)
       }
     }
     pages[parent].links.push(i)
@@ -84,45 +90,52 @@ export function compose(phrase) {
     pages[i].depth = pages[parent].depth+1
     pages[i].links.push(parent)
   }
+  // Crossings are local in depth. They can lead back to earlier leaves, but
+  // never skip an undiscovered layer or displace the first, parent link.
   for (const [id,page] of pages.entries()) {
-    // A short branch joins the next reach instead of ending at the entrance.
-    if (page.depth<6 && page.links.length===1 && id) page.links.push(page.depth+1)
-    if (page.links.length===4 || r()>=orbit) continue
-    const peers = pages.filter(other=>other.depth===page.depth && other!==page)
-    if (peers.length) page.links.push(pages.indexOf(peers[int(peers.length)]))
+    if (!id) continue
+    if (page.depth<levels && page.links.length===1) page.links.push(page.depth+1)
+    const neighbours = pages.map((p,j)=>j).filter(j=>j!==id && !page.links.includes(j) && pages[j].depth<=page.depth+1)
+    const goal = 3+int(1+Math.floor(orbit*4))
+    while (page.links.length<goal && neighbours.length) {
+      const distance = Math.min(...neighbours.map(j=>Math.abs(pages[j].depth-page.depth)))
+      const near = neighbours.filter(j=>Math.abs(pages[j].depth-page.depth)<=distance+1)
+      const next = near[int(near.length)]
+      page.links.push(next)
+      neighbours.splice(neighbours.indexOf(next),1)
+    }
   }
-  // The districts share a technology, not a layout. Following a branch visits
-  // the building, its contents and the records kept by the same institution.
   const printed = pen+.56*bend<.53
   const hand = int(4)
-  const masonry = int(4)
-  const sun = int(360)
-  const stone = (delta,saturation,light) => `hsl(${sun+delta} ${saturation}% ${light}%)`
-  const dusk = r()<.42
-  const sky = stone(0,22+int(37),dusk ? 9 : 49)
-  const haze = stone(22+int(140),58,dusk ? 57 : 82)
-  const basalt = stone(-18,24,9)
-  const fire = stone(140+int(100),85,75)
-  const paths = {
-    port: ['hall','sky','relic','record'],
-    hall: ['relic','record','sky','port'],
-    relic: ['record','hall','sky','port'],
-    sky: ['port','relic','record','hall'],
-    record: ['port','sky','hall','relic']
-  }
-  pages[0].use = printed ? 'port' : ['port','relic','sky','port','record'][pages[0].seed%5]
+  const imprint = int(12)
+  // Every branch develops a chosen arm of the preceding inscription. The
+  // material, proportions and direction pass down through the district.
   for (const [id,page] of pages.entries()) {
     const parent = pages[page.parent]
     page.district = page.depth<=1 ? id : parent.district
-    if (parent) {
-      const children = parent.links.filter(j=>pages[j].parent===page.parent)
-      const order = children.indexOf(id)
-      const shift = page.depth>3 ? parent.seed%4 : 0
-      page.use = paths[parent.use][(order+shift)%4]
+    const order = parent ? parent.links.filter(j=>pages[j].parent===page.parent).indexOf(id) : 0
+    const joint = parent ? parent.joints[order%parent.joints.length] : page.joints[0]
+    page.use = parent ? (parent.use+1+order)%7 : int(7)
+    page.axis = .5+.38*joint.x+.18*joint.y
+    page.direction = (order+page.use)%2 ? 1 : -1
+    const grow = stream(page.seed)
+    const copies = 1+Math.floor(grow()**2*4)
+    const sweep = (.42+grow()*1.58)*Math.PI
+    const drift = .06+grow()*.28
+    const original = page.spine
+    page.spine = []
+    for (let k=0;k<copies;k++) {
+      const theta = sweep*k/copies+page.tilt
+      const scale = (1-k*.13)/(1+.16*(copies-1))
+      for (const line of original) {
+        if (k && grow()<.26) continue
+        page.spine.push(line.map(([x,y])=>{
+          const u = x+joint.x*.32*y, v = y+drift*k/copies
+          return [scale*(u*Math.cos(theta)-v*Math.sin(theta)),scale*(v*Math.cos(theta)+u*Math.sin(theta))]
+        }))
+      }
     }
-    page.axis = r()*.38+.31
-    page.direction = r()<.5 ? -1 : 1
   }
-  return {version:10, levels, printed, hand, masonry, sky, haze, basalt, fire, dusk,
+  return {version:11, levels, printed, hand, imprint,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

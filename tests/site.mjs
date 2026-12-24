@@ -20,7 +20,7 @@ async function serve(dir, names, run) {
   const server = createServer((req, res) => {
     const file = req.url.replace(/^\/(sample\/)?/, '') || 'index.html'
     if (!names.includes(file)) return res.writeHead(404).end()
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(readFileSync(join(dir, file)))
+    res.writeHead(200, { 'Content-Type': file==='work.js' ? 'text/javascript' : 'text/html; charset=utf-8' }).end(readFileSync(join(dir, file)))
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -102,8 +102,9 @@ async function download(page) {
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Download').click()])
   const bytes = readFileSync(await file.path())
   const files = unzipSync(bytes)
-  const names = Object.keys(files)
-  assert(names.length >= 16 && names.length <= 32 && names.includes('index.html'))
+  assert(files['work.js']?.length)
+  const names = Object.keys(files).filter(name=>name!=='work.js')
+  assert(names.length >= 24 && names.length <= 48 && names.includes('index.html'))
   assert(names.every(name => /^(index|p[1-9]\d*)\.html$/.test(name)), `Unexpected ZIP paths: ${names}`)
   console.log(`ZIP ${bytes.length} bytes, ${names.length} pages`)
   return files
@@ -165,7 +166,7 @@ async function replay(page) {
     assert.equal((await entry(page)).normalize('NFC'), seed.normalize('NFC'))
   }
   same(results[0], results[2])
-  assert(Buffer.compare(results[0]['index.html'], results[1]['index.html']), 'B repeated A')
+  assert(Buffer.compare(results[0]['work.js'], results[1]['work.js']), 'B repeated A')
 }
 
 async function checkTargets(frame) {
@@ -206,6 +207,7 @@ async function routes(page, url, names, id) {
     await page.goto(url + name)
     await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
     const links = await page.locator('a').evaluateAll(nodes => nodes.map(a => a.getAttribute('href').replace(/^\.\//, '')))
+    assert(links.length>=3 && links.length<=6 && new Set(links).size===links.length)
     for (const target of links) {
       assert(names.includes(target), `${name} -> ${target}`)
       if (!reachable.has(target)) distance.set(target,distance.get(name)+1)
@@ -221,7 +223,7 @@ async function routes(page, url, names, id) {
   // Check real shortest distances including shortcuts, then walk both ways.
   const deepest = names.reduce((a,b)=>distance.get(a)>distance.get(b) ? a : b)
   const depth = distance.get(deepest)
-  assert(depth>=6, `Only ${depth} steps to the farthest page`)
+  assert(depth>=9, `Only ${depth} steps to the farthest page`)
   const path = [deepest]
   while (path[0]!=='index.html') {
     const parent = graph.get(path[0])[0]
@@ -262,11 +264,17 @@ async function exported(files, id, viewport) {
       const phone = { viewport: { width: 360, height: viewport.height }, deviceScaleFactor: 2,
         isMobile: true, hasTouch: true, reducedMotion: 'reduce' }
       const [deep, portrait] = await Promise.all([
-        visit(url, { viewport }, page => routes(page, url, names, id)),
+        visit(url, { viewport }, page => routes(page, url, names.filter(name=>name!=='work.js'), id)),
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
-          await link(page).tap()
+          await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight))
+          const preview = link(page).locator('span')
+          await preview.waitFor()
+          await checkTargets(page)
+          const tile = await preview.boundingBox()
+          assert(tile.width>60 && tile.height>60)
+          await page.touchscreen.tap(tile.x+tile.width/2,tile.y+tile.height*.32)
           await artwork(page, id)
           assert.equal(page.url(), `${url}sample/p${id}.html`)
           return shot
@@ -355,7 +363,9 @@ async function sample(page, seed) {
   const files = await download(page)
   assert.equal(await current(frame), id)
   assert.equal(await scroll(), position)
-  assert.equal(Buffer.compare(files['index.html'], Buffer.from(source)), 0, 'ZIP differs from preview')
+  const pageSource = Buffer.from(files['index.html']).toString()
+  const bundled = pageSource.replace(' src="work.js">',()=>`>${Buffer.from(files['work.js'])}`)
+  assert(bundled===source,'ZIP differs from preview')
   await page.evaluate(() => history.back())
   await frame.locator('body[data-page="0"] a').first().waitFor()
   await page.evaluate(() => history.forward())

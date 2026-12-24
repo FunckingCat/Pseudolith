@@ -11,16 +11,18 @@ let pages, lastSeed
 function documents(seed) {
   const book = compose(seed)
   const code = `const book=${JSON.stringify(book)};${READER}`
-  return Object.fromEntries(book.pages.map((_, i) => [filename(i), `<!doctype html>
+  const files = Object.fromEntries(book.pages.map((_, i) => [filename(i), `<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <style>
-body{margin:0;height:240vh;background:${book.paper};scrollbar-width:none}
+body{margin:0;height:480vh;background:${book.paper};scrollbar-width:none}
 html{scrollbar-width:none}::-webkit-scrollbar{display:none}
 canvas,nav{position:fixed;inset:0;width:100%;height:100%}
 a{position:absolute;display:block;touch-action:manipulation;outline:none}
 </style>
-<body data-page="${i}"><canvas></canvas><nav></nav><script>${code}</script>`]))
+<body data-page="${i}"><canvas></canvas><nav></nav><script src="work.js"></script>`]))
+  files['work.js'] = code
+  return files
 }
 
 function open(seed) {
@@ -28,7 +30,7 @@ function open(seed) {
   form.querySelector('output').value = ''
   try {
     const next = documents(seed)
-    frame.srcdoc = next['index.html']
+    frame.srcdoc = next['index.html'].replace(' src="work.js">',()=>`>${next['work.js']}`)
     pages = next
     field.value = lastSeed = seed
     main.hidden = false

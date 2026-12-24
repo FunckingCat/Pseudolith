@@ -66,12 +66,11 @@ export function writing(c,book) {
     left.scaleSelf(1,split)
     right.translateSelf(lean<0 ? 100 : 0,100).scaleSelf(lean<0 ? -1 : 1,split-2)
   }
-  // The high three bits select a mark; recover the low two from the root.
-  // Each four-letter run has four different roots and four different marks.
+  // Use two three-bit components; their combination distinguishes 64 pages.
   const strides = [5,13,19,27]
-  const index = id => (id*strides[Math.floor(orbit*4)]+Math.floor(bend*32)) & 31
-  const types = Array.from({length:32}, (_,n) => {
-    const root = (n+4*(n>>3)) & 7, mark = (n>>2)^Math.floor(pen*8)
+  const index = id => (id*strides[Math.floor(orbit*4)]+Math.floor(bend*64)) & 63
+  const types = Array.from({length:64}, (_,n) => {
+    const root = (n+4*(n>>3)) & 7, mark = ((n>>3)^root^Math.floor(pen*8))&7
     const path = new Path2D()
     path.addPath(new Path2D(roots[root]),left)
     path.addPath(new Path2D((marks || roots)[mark]),right)
@@ -90,10 +89,10 @@ export function writing(c,book) {
       ctx.lineCap = ctx.lineJoin = 'round'
       ctx.lineWidth = 7+pen*3
       ctx.strokeStyle = color
-      ctx.stroke(types[id&31])
+      ctx.stroke(types[id&63])
     } else {
       ctx.fillStyle = color
-      ctx.fill(types[id&31])
+      ctx.fill(types[id&63])
     }
     ctx.restore()
   }
@@ -124,7 +123,7 @@ export function writing(c,book) {
 
   function letter(id,i) {
     const step = strides[(id+Math.floor(orbit*4))&3]
-    return (index(id)+i*step)&31
+    return (index(id)+i*step)&63
   }
 
   function arc(id,cx,cy,rx,ry,size,color,count) {
@@ -167,7 +166,9 @@ export function writing(c,book) {
     const units = last.start+last.width*Math.max(...last.profile.right)
     const em = Math.min(size,limit/units)
     for (const letter of run) {
-      draw(letter.glyph,x+(letter.start+letter.width/2)*em,y,letter.width*em,em,color)
+      const center = (letter.start+letter.width/2)*em
+      const rtl = hand===2
+      draw(letter.glyph,x+(rtl ? units*em-center : center),y,letter.width*em,em,color)
     }
     return units*em
   }
