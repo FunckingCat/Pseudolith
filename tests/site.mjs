@@ -346,6 +346,11 @@ async function sample(page, seed) {
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
   await checkTargets(frame)
+  const gloss=frame.locator('details').first()
+  if (await gloss.count()) {
+    await gloss.locator('summary').click()
+    assert(await gloss.locator('p').isVisible(),'Annotation did not open')
+  }
   const inside = frame.locator('article.body figure').first()
   await inside.scrollIntoViewIfNeeded()
   await frame.locator('body').evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
@@ -400,6 +405,7 @@ async function sample(page, seed) {
   await page.evaluate(() => history.back())
   await frame.locator('body[data-page="0"] a').first().waitFor()
   assert.equal(await scroll(),before,'Back did not restore the reading position')
+  if (await gloss.count()) assert(await gloss.locator('p').isVisible(),'Back lost the open annotation')
   await page.evaluate(() => history.forward())
   await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()

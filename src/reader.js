@@ -17,10 +17,14 @@ function draw() {
 function redraw() {
   if (!pending) pending=requestAnimationFrame(draw)
 }
-function show(id,position=0,next=publication(book,id)) {
+function openNotes() {
+  return Array.from(current.main.querySelectorAll('details'),note=>note.open)
+}
+function show(id,position=0,next=publication(book,id),notes=[]) {
   turn?.cancel()
   turn=null
   current=next
+  current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=0
@@ -102,7 +106,7 @@ function openImpression(link,next,seed) {
   print.animate([{opacity:0},{transform:opening,opacity:0,offset:wet ? .18 : .36},
     {transform:move(plate,cx,cy,wet ? .88 : 1.36,-tilt),opacity:.74,offset:wet ? .55 : .63},
     {transform:'none',opacity:1}],timing)
-  for (const node of main.querySelectorAll('.front figcaption,.back,.body')) {
+  for (const node of main.querySelectorAll('.front figcaption,.lead blockquote,.back,.body,.ground')) {
     node.animate([{opacity:0},{opacity:0,offset:.61},{opacity:1}],timing)
   }
   for (const word of main.querySelectorAll('.lead .sentence>*')) {
@@ -121,7 +125,7 @@ async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes()},'')
   if (!reduced.matches) {
     turn=openImpression(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
@@ -141,12 +145,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY)
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes())
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {

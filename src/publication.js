@@ -2,6 +2,7 @@ import { filename,stream } from './score.js'
 import { passage } from './text.js'
 import { writing } from './script.js'
 import { brush } from './brush.js'
+import { depth } from './depth.js'
 
 const element = (tag,cls='')=>{
   const node=document.createElement(tag)
@@ -19,7 +20,7 @@ export function publication(book,id) {
   const rule=r(),vertical=rule<.23, verse=rule>.72
   const upright=r()<.32
   const accent=r()<.38
-  const side=r()>.5
+  const side=(r()>.5)!==(page.direction<0)
   const space=3+6*r()
   const shape=stream(page.seed^0x592)
   const line=script.strokes(id)[0]
@@ -35,6 +36,18 @@ export function publication(book,id) {
   const cadence=stream(book.pages[0].seed^0xad53)
   const swing=cadence()**2*.32, stress=cadence(), echo=cadence()
   const plates=[]
+  const print=book.embossed ? depth : brush
+  const substrate=stream(book.pages[0].seed^0x9aca)
+  const band=substrate(), grounding=substrate(), grain=substrate()
+  if (band>.39) {
+    const ground=element('canvas','ground')
+    const span=57+94*grain
+    const x=(100-span)*grounding
+    ground.style.cssText=`width:${span}vw;inset-inline-start:${x}vw;height:${64+substrate()*85}vh;top:${(substrate()-.5)*38}vh;opacity:${.09+.18*band}`
+    main.append(ground)
+    plates.push({canvas:ground,subject:id,script:writing(ground.getContext('2d'),book)})
+  }
+  if (grounding>.64) main.classList.add('reverse')
 
   function word(token,size=36,color=book.ink,down=vertical) {
     const count=book.vocabulary[token].length
@@ -104,64 +117,82 @@ export function publication(book,id) {
     return figure
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,48,book.ink,false)))
+  // Treat the opening as a transcription, not a title next to a picture.
+  // Typeset pauses, variant readings, fragments and cited plates as peers.
   const lead=element('article','lead')
   const title=element('h1')
   title.append(word(id,384,accent ? book.foil : book.ink,upright))
-  const intro=element('div','intro')
-  intro.append(paragraph(0))
-  const fall=r(), cut=.32+r()*.21
-  const front=setPrint(id,'front',29+25*r()+12*slope)
-  const first=page.direction>0
-  title.style.setProperty('--size',`${upright ? 6+5*book.bend : 8+9*slope}vw`)
-  // Split the opening paragraph at its natural pauses. Some traditions
-  // read the title between phrases, others annotate the first invocation
-  // with an illustration or start the article before the title.
-  const phrases=[...intro.firstChild.children]
-  const splice=(start,end)=>{
-    const group=element('p')
-    group.style.setProperty('--stagger',`${.4+swing*9}em`)
-    group.append(...phrases.slice(start,end))
-    return group
+  const sheet=stream(book.pages[0].seed^0x79b453)
+  const density=sheet(), intrusion=sheet(), platesPerLine=sheet()**2
+  const span=s=>Math.min(12,Math.max(3,Math.round(s)))
+  const fragments=[]
+  const sentences=[...paragraph(0).children]
+  const pieces=[]
+  while (sentences.length) {
+    const count=Math.min(sentences.length,(vertical ? 3 : 1)+Math.floor(shape()*density*sentences.length))
+    const part=element('p')
+    part.style.setProperty('--pitch',`${1+sheet()**2*.91}em`)
+    part.append(...sentences.splice(0,count))
+    part.style.setProperty('--stagger',`${swing*7}em`)
+    pieces.push(part)
   }
-  const cutAt=f=>vertical ? Math.max(2,Math.min(phrases.length-2,Math.round(phrases.length*f)))
-    : 1+Math.floor((phrases.length-1)*f)
-  if (stress<.58 && phrases.length>=3) {
-    const at=cutAt(page.axis)
-    const initial=splice(0,at),after=splice(at)
-    if (side) {
-      const stanza=element('div','stanza')
-      stanza.append(initial,title,after)
-      if (!vertical) initial.style.setProperty('--indent',`${swing*100}%`)
-      lead.append(pair(stanza,front,.45+book.orbit*.22,first))
-    } else {
-      const firstPart=pair(initial,title,upright ? .69 : cut,first)
-      lead.append(firstPart,pair(after,front,.27+.4*slope,!first))
+  fragments.push(pieces.shift())
+  for (const piece of pieces) {
+    if (piece.children.length===1 && shape()<stress) {
+      piece.classList.add('exclamation')
+      piece.style.setProperty('--scale',`${2+5*shape()}vw`)
     }
-  } else if (echo<.36) {
-    lead.classList.add('rubric')
-    const at=cutAt(shape())
-    const left=splice(0,at),right=splice(at)
-    if (upright) lead.append(pair(title,left,.28,side))
-    else lead.append(title,left)
-    intro.replaceChildren(front,right)
-    lead.append(intro)
-  } else if (upright) {
-    const column=pair(title,front,.17+book.pen*.11,side)
-    column.classList.add('upright')
-    if (fall<.55) lead.append(pair(intro,column,cut,first))
-    else lead.append(column,intro)
-  } else if (fall<.35) {
-    const imprint=pair(title,intro,cut,side)
-    lead.append(...(first ? [front,imprint] : [imprint,front]))
-  } else if (fall<.72) {
-    const copy=element('div','opening')
-    copy.append(title,intro)
-    lead.append(pair(copy,front,cut,side))
-  } else {
-    lead.append(title,pair(intro,front,cut,first))
-    title.style.marginInlineStart=`${page.axis*29}%`
+    fragments.push(piece)
+  }
+  // A term is cited at its full display size in some manuscripts. Others
+  // print its response beside it, or let the paragraph stand alone.
+  for (const {subject} of articles) {
+    if (sheet()<intrusion*.67) {
+      const excerpt=element('blockquote')
+      const w=2+shape()*6
+      excerpt.style.setProperty('--scale',`${w}vw`)
+      excerpt.append(link(subject,'headline',word(subject,160,shape()<.5 ? book.ink : book.foil,sheet()<.23)))
+      if (shape()<density) excerpt.append(word(48+book.pages[subject].use,64,book.ink,false))
+      fragments.splice(Math.floor(shape()*(fragments.length+1)),0,excerpt)
+    }
+  }
+  const motifs=Math.floor(platesPerLine*4+shape()*.9)
+  for (let i=0;i<motifs;i++) {
+    const plate=setPrint(i ? links[i%links.length] : id,'front',9+shape()*38)
+    fragments.splice(Math.floor(shape()*(fragments.length+1)),0,plate)
+  }
+  const spanName=upright ? span(2+4*slope) : span(5+7*sheet())
+  title.style.setProperty('--size',`${upright ? 5+6*book.bend : spanName*(1+sheet())}vw`)
+  fragments.splice(Math.floor(sheet()*Math.min(3,fragments.length+1)),0,title)
+  // Keep the first citation and the name within reach of each other.
+  const start=fragments.indexOf(title)
+  if (start>1 && fragments[0].matches('p')) {
+    fragments.splice(start,1)
+    fragments.unshift(title)
+  }
+  let available=12
+  for (const [j,item] of fragments.entries()) {
+    const words=item.querySelectorAll('.word').length
+    let demand=item===title ? spanName : item.matches('figure') ? span(3+shape()*9)
+      : span(Math.sqrt(words)*2.1+shape()*5-density*3)
+    if (!j && item.matches('p')) demand=vertical ? 6 : Math.max(6,demand)
+    if (item===title && j===1 && available>=4) demand=Math.min(available,demand)
+    if (demand>available) available=12
+    const rest=available-demand
+    const gap=rest>1 && j && shape()<intrusion ? Math.floor(rest*shape()) : 0
+    const fill=rest<3 || shape()<.2
+    const width=fill && !(vertical && !j && item.matches('p')) ? available-gap : demand
+    const start=13-available+gap
+    item.style.setProperty('--slot',`${start} / span ${width}`)
+    item.style.setProperty('--raise',`${shape()**2*9}vw`)
+    item.style.alignSelf=j<2 ? 'start' : ['start','center','end'][Math.floor(shape()*3)]
+    if (item.matches('p') && (words<9 || density<.21)) item.classList.add('opening-line')
+    lead.append(item)
+    available-=width+gap
   }
   main.append(lead)
+  // The reader can unfold an alternative reading without leaving the work.
+  const annotate=intrusion+stress>.95
   let n=1
   const body=element('article','body')
   if (stress<.26) body.classList.add('interlinear')
@@ -175,6 +206,15 @@ export function publication(book,id) {
     if (marginal && reading.length>2) {
       const gloss=element('aside')
       gloss.append(reading.pop())
+      reading.splice(1,0,gloss)
+    }
+    if (annotate && reading.length>=3) {
+      const gloss=element('details'), summary=element('summary')
+      summary.setAttribute('aria-label','Alternate reading')
+      summary.append(word(48+book.pages[subject].use,60,book.foil,false))
+      const note=paragraph(n++,subject)
+      for (const a of note.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
+      gloss.append(summary,note)
       reading.splice(1,0,gloss)
     }
     const tilt=book.pages[subject].axis
@@ -224,7 +264,14 @@ export function publication(book,id) {
       c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
       const t=time ? (innerHeight-rect.top)/(innerHeight+h)+mouse*.25 : .5
       c.clearRect(0,0,w,h)
-      brush(c,book,subject,w,h,t,time,script)
+      if (canvas.classList.contains('ground')) {
+        c.translate(w*.5,h*.5)
+        c.rotate((grain-.5)*2.8)
+        const lens=1.3+1.6*band
+        c.scale(lens,lens)
+        c.translate(-w*.5,-h*.5)
+      }
+      print(c,book,subject,w,h,t,time,script)
     }
   }
   return {main,paint}

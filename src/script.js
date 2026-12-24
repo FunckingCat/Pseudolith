@@ -1,4 +1,5 @@
 import { stream } from './score.js'
+import { stamps } from './weft.js'
 
 const {min,max,sin,cos,PI,hypot,floor,abs} = Math
 
@@ -162,9 +163,10 @@ function glyph(n,tool,small) {
 
 export function writing(c,book) {
   const {rtl,orbit,bend}=book
-  const tool=alphabet(book)
+  const tool=book.punched ? stamps(book) : alphabet(book)
   const strides=[5,13,19,27], cache=[]
   function type(id,small=false) {
+    if (book.punched) return tool.type(id)
     const n=(id*strides[floor(orbit*4)]+floor(bend*64))&63
     return cache[n+64*small]??=glyph(n,tool,small)
   }
@@ -173,7 +175,7 @@ export function writing(c,book) {
     ctx.translate(x,y-h/2);ctx.scale(w,h)
     ctx.globalAlpha*=opacity
     ctx.fillStyle=color
-    ctx.fill(letter.path)
+    ctx.fill(letter.path,book.punched ? 'evenodd' : 'nonzero')
     ctx.restore()
   }
   function sign(id,x,y,size,color,opacity=1) {
@@ -189,12 +191,13 @@ export function writing(c,book) {
       const {width,left,right}=letter, prev=run.at(-1)
       let start=-width*min(...left)
       if(prev) {
-        let fit=0
+        let fit=book.punched ? prev.letter.width*(1-tool.lock*.48) : 0
         for(let j=0;j<20;j++) {
           const near=min(left[j],left[j-1]??1,left[j+1]??1)
           fit=max(fit,prev.letter.right[j]*prev.letter.width-near*width)
         }
-        start=prev.start+fit+max(1.6/size,(size<=52 ? .09 : .034)+tool.cut*.14)
+        const space=book.punched ? tool.tracking+(size<=52 ? .064 : 0) : (size<=52 ? .09 : .034)+tool.cut*.14
+        start=prev.start+fit+max(1.8/size,space)
       }
       run.push({letter,start})
       units=max(units,start+width*max(...right))
