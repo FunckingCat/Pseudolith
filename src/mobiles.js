@@ -4,7 +4,7 @@ const {sin,cos,PI} = Math
 
 // The spine controls the lengths of the wires. Plates turn with a phase lag
 // along each wire; pointer pressure changes the reflection, not the hit target.
-export function mobiles(c,book,sign,id,w,h,t,pointer) {
+export function mobiles(c,book,sign,id,w,h,t,pointer,turn) {
   const {pages,alphabet,pen,bend,orbit,spread,ink,paper,foil,dye,lean} = book
   const {links,seed,tilt,scale,joints} = pages[id]
   const r = stream(seed)
@@ -20,6 +20,8 @@ export function mobiles(c,book,sign,id,w,h,t,pointer) {
   const multiplier = 1+Math.floor(orbit*4)
   const gates = []
   const screen = (x,y) => vertical ? [w-y,x] : [x,y]
+  // The reversal travels out from the selected wire, then down its plates.
+  const origin = turn && (vertical ? turn.y : turn.x)/width
   c.save()
   if (vertical) c.transform(0,1,-1,0,w,0)
   for (let i=0;i<columns;i++) {
@@ -38,8 +40,16 @@ export function mobiles(c,book,sign,id,w,h,t,pointer) {
     const stride = (last-first)/rows
     const force = Math.exp(-65*(wind-f)**2)
     const deflect = z => x+unit*(.15*lean+.09*sin(wave))*z
+    const delay = turn ? .43*Math.abs(f-origin)/Math.max(origin,1-origin) : 0
+    const reveal = z => {
+      if (!turn) return 1
+      const local = Math.min(1,Math.max(0,(turn.time-delay-z*.22)/.35))
+      const side = Math.cos(PI*local)
+      return Math.max(0,turn.back ? -side : side)
+    }
+    const thread = reveal(.5)
     c.strokeStyle = pendant ? dye : ink
-    c.globalAlpha = pendant ? .89 : .25
+    c.globalAlpha = thread*(pendant ? .89 : .25)
     c.lineWidth = .65
     c.beginPath()
     c.moveTo(x,id && section%2 ? height : 0)
@@ -47,7 +57,7 @@ export function mobiles(c,book,sign,id,w,h,t,pointer) {
     c.lineTo(deflect(1),last)
     c.stroke()
     c.globalAlpha = 1
-    if (pendant) {
+    if (pendant && thread>.55) {
       const letters = stream(seed+i)
       for (let u=0;u<5;u++) {
         const v = last+pitch*(1.45+u*1.35)
@@ -56,18 +66,21 @@ export function mobiles(c,book,sign,id,w,h,t,pointer) {
     }
     for (let j=0;j<rows;j++) {
       const z = (j+.5)/rows
-      const angle = wave+z*(bend*8-2)+.55*sin(f*19+z*9+phase)+force*PI*(.9+.3*z)
+      const face = reveal(z)
+      if (face<.004) continue
+      const hinge = (1-face)*(turn?.back ? -1 : 1)
+      const angle = hinge*PI+wave+z*(bend*8-2)+.55*sin(f*19+z*9+phase)+force*PI*(.9+.3*z)
       const shade = cos(angle)
       const ratio = .82+.33*sin(z*12+phase)
-      const dx = pitch*ratio*shade, dy = Math.min(stride,pitch)*sin(angle)*.58
+      const dx = pitch*ratio*shade*face, dy = Math.min(stride,pitch)*sin(angle)*.58*face
       const depth = stride*(.54+.33*spread)
-      const cx = deflect(z), cy = first+z*length
+      const cx = deflect(z)+hinge*unit*.12*sin(wave+z*PI), cy = first+z*length
       c.save()
       c.translate(cx,cy)
       c.transform(dx,dy,deflect(1/rows)-x,depth,0,0)
       c.fillStyle = paper
       c.fillRect(-.5,-.5,1,1)
-      const glint = Math.abs(sin(angle*1.7+wave))**10
+      const glint = Math.max(1-face,Math.abs(sin(angle*1.7+wave))**10)
       c.fillStyle = shade>0 ? ink : foil
       c.globalAlpha = .16+.79*Math.abs(shade)
       c.fillRect(-.5,-.5,1,1)

@@ -46,7 +46,7 @@ function portal(target) {
     const radius = i%2 ? 34+joint.x*10 : Math.min(48,42+joint.weight*3)
     points.push([50+radius*Math.cos(angle),50+radius*Math.sin(angle)])
   }
-  if (book.folded || (!tidal && pen+.56*bend<.53)) {
+  if (book.folded || book.printed) {
     // The press cuts notches in the block instead of rounding its edge.
     contour.rect(15,9,70,82)
     for (const {x,y} of joints) contour.rect(x<0 ? 6 : 84,46+y*63,10,9)
@@ -165,46 +165,59 @@ async function enter(link,target) {
     next.height = canvas.height
     const c = next.getContext('2d')
     c.scale(next.width/innerWidth,next.height/innerHeight)
-    const anchors = studio(c,book).paint(target,innerWidth,innerHeight,0)
+    const {paint} = studio(c,book)
+    const anchors = paint(target,innerWidth,innerHeight,0)
     c.fillStyle = texture
     c.fillRect(0,0,innerWidth,innerHeight)
     document.body.append(next)
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
     const dx = Math.max(ox,innerWidth-ox), dy = Math.max(oy,innerHeight-oy)
-    let aperture, end, pull
-    if (book.hanging) {
-      const lateral = book.lean<0
-      aperture = lateral ? d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
-        : d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
-      end = lateral ? dy : dx
-      pull = lateral ? 'skewY(14deg) scaleX(.15)' : 'skewX(14deg) scaleY(.15)'
-    } else if (link.fold) {
-      const {x,y,width:w,height:h} = link.fold
-      aperture = d => `inset(${y*d}px ${(innerWidth-x-w)*d}px ${(innerHeight-y-h)*d}px ${x*d}px)`
-      end = 0
-      pull = w<h ? 'scaleX(.2)' : 'scaleY(.2)'
-    } else if (book.closed) {
-      aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
-      end = Math.hypot(dx,dy)
-      pull = `rotate(${target === book.pages[id].parent ? -90 : 90}deg) scale(2)`
-    } else if (tidal) {
-      const vertical = (innerWidth<innerHeight) !== book.across
-      aperture = vertical ? d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
-        : d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
-      end = vertical ? dx : dy
-      pull = vertical ? 'scaleX(3)' : 'scaleY(3)'
-    } else if (orbit>.58) {
-      aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
-      end = Math.hypot(dx,dy)
-      pull = `rotate(${bend*160}deg) scale(4)`
+    let reveal
+    if (book.hanging || book.printed) {
+      const t = scrollY/(document.body.offsetHeight-innerHeight)
+      const pressure = pointer
+      reveal = next.animate([], {duration:timing.duration,fill:'forwards'})
+      const transfer = () => {
+        if (reveal.playState==='idle') return
+        const time = reveal.currentTime/timing.duration
+        paint(id,innerWidth,innerHeight,t,pressure,{time,x:ox,y:oy})
+        paint(target,innerWidth,innerHeight,0,null,{time,x:ox,y:oy,back:true})
+        c.fillStyle = texture
+        c.fillRect(0,0,innerWidth,innerHeight)
+        if (time<1) requestAnimationFrame(transfer)
+      }
+      transfer()
     } else {
-      aperture = bend>.48 ? d=>`polygon(${ox}px ${oy-d}px,${ox+d}px ${oy}px,${ox}px ${oy+d}px,${ox-d}px ${oy}px)`
-        : d=>`inset(${oy-d*(.1+pen)}px ${innerWidth-ox-d}px ${innerHeight-oy-d*(.1+pen)}px ${ox-d}px)`
-      end = bend>.48 ? dx+dy : Math.max(dx,dy/(.1+pen))
-      pull = `scale(${1+5*pen},${2+5*bend})`
+      let aperture, end, pull
+      if (link.fold) {
+        const {x,y,width:w,height:h} = link.fold
+        aperture = d => `inset(${y*d}px ${(innerWidth-x-w)*d}px ${(innerHeight-y-h)*d}px ${x*d}px)`
+        end = 0
+        pull = w<h ? 'scaleX(.2)' : 'scaleY(.2)'
+      } else if (book.closed) {
+        aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
+        end = Math.hypot(dx,dy)
+        pull = `rotate(${target === book.pages[id].parent ? -90 : 90}deg) scale(2)`
+      } else if (tidal) {
+        const vertical = (innerWidth<innerHeight) !== book.across
+        aperture = vertical ? d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
+          : d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
+        end = vertical ? dx : dy
+        pull = vertical ? 'scaleX(3)' : 'scaleY(3)'
+      } else if (orbit>.58) {
+        aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
+        end = Math.hypot(dx,dy)
+        pull = `rotate(${bend*160}deg) scale(4)`
+      } else {
+        aperture = bend>.48 ? d=>`polygon(${ox}px ${oy-d}px,${ox+d}px ${oy}px,${ox}px ${oy+d}px,${ox-d}px ${oy}px)`
+          : d=>`inset(${oy-d*(.1+pen)}px ${innerWidth-ox-d}px ${innerHeight-oy-d*(.1+pen)}px ${ox-d}px)`
+        end = bend>.48 ? dx+dy : Math.max(dx,dy/(.1+pen))
+        pull = `scale(${1+5*pen},${2+5*bend})`
+      }
+      canvas.style.transformOrigin = `${ox}px ${oy}px`
+      canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
+      reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
     }
-    canvas.style.transformOrigin = `${ox}px ${oy}px`
-    canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
     const routes = book.pages[target].links
     const branch = book.pages[target].parent===id || book.pages[id].parent===target
     const mate = branch ? routes.indexOf(id) : -1
@@ -222,7 +235,7 @@ async function enter(link,target) {
         const mix = Math.max(0,(t-.32)/.68)
         const blend = mix*mix*(3-2*mix)
         const lift = Math.sin(Math.PI*t)
-        const scale = 1+lift*Math.min(1.1,innerWidth/width*.25,innerHeight/width*.25)
+        const scale = book.hanging ? 1 : book.printed ? 1-.22*lift : 1+lift*Math.min(1.1,innerWidth/width*.25,innerHeight/width*.25)
         const margin = width*(scale*.5+.05)+lift*width*.32
         function position(value,origin,end,limit) {
           const delta = Math.min(1,t*6)*(value-origin)
@@ -234,7 +247,6 @@ async function enter(link,target) {
       })
       link.animate(frames,{...timing,easing:'cubic-bezier(.27,.4,.4,1)'})
     }
-    const reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
     try { await reveal.finished } catch { return } // History traversal cancelled this transition.
   }
   if (!preview) {

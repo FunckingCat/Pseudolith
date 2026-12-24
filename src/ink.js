@@ -55,17 +55,26 @@ export function studio(c, book) {
   }
 
   // Simulate a stack of relief prints, then cut the typesetting into the top plate.
-  function press(id, r, t) {
+  function press(id, r, t, pressure) {
     const path = types[id], width = nib*(1.4+r()*2.2)
     const drift = (.035+r()*.17)*(1+2*t)
+    const offset = (1-pressure)*.4
+    const passes = 1+Math.floor(spread*4)
     c.lineJoin = 'bevel'
     c.lineCap = pen < .32 ? 'butt' : 'square'
-    c.save()
-    c.translate(drift,drift*book.lean)
-    stroke(path,dye,width)
-    c.restore()
+    for (let pass=passes;pass>0;pass--) {
+      const shift = pass*(drift+offset)/Math.sqrt(passes)
+      c.save()
+      c.translate(shift,shift*book.lean)
+      c.rotate(shift*book.lean)
+      stroke(path,pass%2 ? dye : foil,width,Math.min(1,pressure*3)*(.98-.11*pass))
+      c.restore()
+    }
+    c.translate(-offset,offset*book.lean)
     const face = r()<.68 ? ink : foil
-    stroke(path,face,width)
+    stroke(path,face,width,Math.max(0,Math.min(1,(pressure-.28)*3)))
+    // Keep consuming the same letter stream while these impressions are hidden.
+    if (pressure<.58) c.clip(new Path2D())
     c.save()
     c.setLineDash([.0015,.004])
     c.lineCap = 'butt'
@@ -128,7 +137,7 @@ export function studio(c, book) {
     }
   }
 
-  function paint(id,w,h,t,pointer) {
+  function paint(id,w,h,t,pointer,turn) {
     const page = book.pages[id], r = stream(page.seed)
     const unit = Math.min(w,h)
     const polar = orbit>.69, columns = !polar && spread>.48
@@ -137,9 +146,11 @@ export function studio(c, book) {
     const cx = w*(.32+.36*r()), cy = h*(.33+.34*r())
     const reach = unit*(.22+.18*r())
     const anchors = []
-    c.fillStyle = paper
-    c.fillRect(0,0,w,h)
-    if (book.hanging) return mobiles(c,book,sign,id,w,h,t,pointer)
+    if (!turn?.back) {
+      c.fillStyle = paper
+      c.fillRect(0,0,w,h)
+    }
+    if (book.hanging) return mobiles(c,book,sign,id,w,h,t,pointer,turn)
     if (book.closed) return rings(c,book,sign,id,w,h,t)
     if (book.folded) return folds(c,book,sign,id,w,h,t)
     if (book.tidal) return tide(c,book,sign,id,w,h,t)
@@ -150,6 +161,13 @@ export function studio(c, book) {
       const y = polar ? cy+sin(a)*reach : !columns && i ? h*f : cy+h*(r()-.5)*.28
       const scale = page.scale * (polar ? .44 : columns ? .55 : i ? .31 : .95)
       const size = unit*scale*(1+t*(i ? .98 : -.46))
+      // Independent plates register in order of distance from the pressed seal.
+      let pressure = 1
+      if (turn) {
+        const distance = Math.hypot((x-turn.x)/w,(y-turn.y)/h)
+        const local = Math.min(1,Math.max(0,turn.time*1.82-.55*distance))
+        pressure = turn.back ? local : 1-local
+      }
       const glyph = i ? page.links[(i-1)%page.links.length] : id
       const rotation = a + (polar ? Math.PI/2 : book.lean*i)
       c.save()
@@ -159,6 +177,7 @@ export function studio(c, book) {
       const typeSize = Math.max(8,unit*(.011+r()*.026))
       c.save()
       c.translate(-size*.46, -size*(.35+.25*r()))
+      if (pressure<.5) c.scale(1,pressure*2)
       if (columns) c.rotate(Math.PI/2)
       for (let j=0;j<rows;j++) {
         inscription(r, 3+Math.floor(23*r()),typeSize,j===0 ? dye : ink)
@@ -167,7 +186,7 @@ export function studio(c, book) {
       c.restore()
       c.scale(size,size)
       const brush = pen + .56*bend
-      if (brush < .53) press(glyph,r,t)
+      if (book.printed) press(glyph,r,t,pressure)
       else if (brush < .92) engraving(glyph,r,t)
       else silk(glyph,r,t)
       c.restore()
