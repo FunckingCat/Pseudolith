@@ -207,11 +207,14 @@ async function enter(link,target) {
       const [tx,ty] = layout(anchors,routes.length,innerWidth,innerHeight,width)[mate]
       nav.style.zIndex = '1'
       link.style.zIndex = '1'
+      // Pull the enlarged seal clear of the edges, even when both ends hug one bank.
+      const mx = (ox+tx+innerWidth*.5)/3, my = (oy+ty+innerHeight*.5)/3
+      const scale = Math.min(2.15,innerWidth/width*.38,innerHeight/width*.38)
       link.animate([
         {transform:'none'},
-        {transform:`translate(${(tx-ox)*.5}px,${(ty-oy)*.5}px) scale(1.7)`},
+        {transform:`translate(${mx-ox}px,${my-oy}px) scale(${scale})`,offset:.45},
         {transform:`translate(${tx-ox}px,${ty-oy}px)`}
-      ],timing)
+      ],{...timing,easing:'cubic-bezier(.27,.4,.4,1)'})
     }
     const reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
     try { await reveal.finished } catch { return } // History traversal cancelled this transition.

@@ -287,7 +287,16 @@ async function sample(page, seed) {
         animation.currentTime = time
       }
     },ms)
-    if (ms!==599) motion.push(await shot())
+    if (ms!==599) {
+      const visible = await link(frame).evaluate(a => {
+        const box = a.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+        return a.contains(hit) && box.x>=0 && box.y>=0 && box.right<=innerWidth && box.bottom<=innerHeight
+          && getComputedStyle(a).opacity==='1'
+      })
+      assert(visible, `Seal clipped or covered at ${ms}ms`)
+      motion.push(await shot())
+    }
   }
   const landing = await link(frame).boundingBox()
   await frame.locator('body').evaluate(() => document.getAnimations().forEach(a => a.play()))
