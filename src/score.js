@@ -136,6 +136,6 @@ export function compose(phrase) {
       }
     }
   }
-  return {version:11, levels, printed, hand, imprint,
+  return {version:12, levels, printed, hand, imprint,
     pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

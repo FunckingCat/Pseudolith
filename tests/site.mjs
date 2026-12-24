@@ -323,6 +323,11 @@ async function sample(page, seed) {
   assert(await scroll() > 0, 'Preview did not scroll')
   await checkTargets(frame)
   await page.mouse.move(2,2)
+  const destinations = await frame.locator('a').evaluateAll(nodes=>nodes.every(a=>{
+    const b=a.querySelector('span').getBoundingClientRect()
+    return b.width>=44 && b.height>=44 && a.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+  }))
+  assert(destinations,'One or more branches are not clickable at half-scroll')
   const scrolled = await shot()
   const seal = await imprint(frame)
   assert(!cover.equals(scrolled), 'No visual change on scroll')

@@ -1,9 +1,10 @@
+import { passages,branches,bridge } from './passage.js'
 import { writing } from './script.js'
 import { nacre } from './nacre.js'
 import { strata } from './strata.js'
 import { stream } from './score.js'
 
-const {PI,sin,cos,min,max} = Math
+const {PI,sin,cos,min,max,hypot,atan2} = Math
 
 // A folio, its section through the material and its index are three views
 // into the same branch. The index previews actual destinations, never samples.
@@ -11,6 +12,7 @@ export function folio(c,book) {
   const {pages,paper,ink,dye,foil,hand,orbit,pen,spread} = book
   const {sign,word,opening,arc} = writing(c,book)
   const previews = new Map()
+  const paths = pages.map(passages)
   const form = id => book.printed || (pages[id].use+hand)%5===0 ? strata : nacre
   function specimen(id,x,y,w,h,t,phase,thumbnail=false) {
     const page = pages[id]
@@ -30,17 +32,18 @@ export function folio(c,book) {
     c.restore()
   }
 
-  function paint(id,w,h,t,phase=0,parallax=[0,0]) {
+  function paint(id,w,h,t,phase=0,parallax=[0,0],selected=-1) {
     const page=pages[id], {links,district,axis,direction,depth}=page
     const r=stream(page.seed), unit=min(w,h), narrow=w<h*1.04
     const pad=max(20,unit*(.048+.036*pen))
     const [dx,dy]=parallax.map(n=>n*unit*.045)
-    const progress=t*2
-    const slip=max(0,progress-1)*h
-    const travel=min(1,progress)
+    const travel=min(1,t*1.72)
+    const spreadTime=max(0,min(1,(t-.08)*2.65))
+    const bloom=spreadTime**2*(3-2*spreadTime)
+    const slip=max(0,(t-.69)/.31)*h
     const across=hand===2 || orbit>.67
     const high=hand===1 && !narrow
-    const centered=hand===0 || page.use===0
+    const centered=hand===0 || page.use===0 || page.joints.length===1
     const lateral=!centered && !narrow && (hand===1 || !across)
     const count=3+page.seed%3
     const line=min(unit*.035,25)
@@ -61,8 +64,10 @@ export function folio(c,book) {
       const glyph = page.parent ?? district
       sign(glyph,posX-bias*2-dx,posY-dy,unit*(.47+spread*.63+travel*.32),ink,.045+.035*travel)
     }
-    if (progress<2) {
-      specimen(id,posX-width/2+dx,posY-height/2+dy,width,height,travel,phase)
+    if (slip<h) {
+      const shrink=1-.74*bloom
+      c.globalAlpha=1-.22*bloom
+      specimen(id,posX-width*shrink/2+dx,posY-height*shrink/2+dy,width*shrink,height*shrink,travel,phase)
     }
     c.restore()
     c.save()
@@ -107,30 +112,27 @@ export function folio(c,book) {
     }
     c.restore()
 
-    // The second plane is an enlarged detail with marginal notes anchored to
-    // the joints. Only the active joint and its parent receive an inscription.
-    if (travel>.3 && progress<2) {
+    const places=bloom ? branches(page,paths[id],w,h,travel,posX,posY) : []
+    const root = [posX+dx,posY+dy-slip*.78]
+    const guides=[]
+    if (bloom && slip<h) {
       c.save()
-      c.translate(-dx*1.2,(1-travel)*h-slip+dy*1.2)
-      const left = direction>0 ? pad : w-pad-unit*.21
-      const caption = min(unit*.043,30)
-      const rect = [left,h*.12,unit*.21,caption*2.7]
-      c.fillStyle=paper; c.fillRect(...rect)
-      word(id,left+caption*.28,rect[1]+caption,caption,ink,3)
-      word(district+page.use,left+caption*.28,rect[1]+caption*2,caption*.57,ink,4)
-      c.fillStyle=dye; c.fillRect(left,rect[1],unit*.21,3)
-      // A section through the district's own skeleton, with the selected
-      // branch picked out by the accent metal, not a generic catalogue icon.
-      const size=unit*(narrow ? .13 : .19)
-      const x=left+size*.54,y=h*.32+size*.46
-      c.translate(x,y)
-      c.scale(size,size)
-      c.lineJoin='round'
-      for (const [j,line] of page.spine.entries()) {
-        const path=new Path2D()
-        for (const point of line) path.lineTo(...point)
-        c.strokeStyle=paper; c.lineWidth=.043; c.stroke(path)
-        c.strokeStyle=j===0 ? dye : ink; c.lineWidth=j===0 ? .032 : .012; c.stroke(path)
+      c.globalAlpha=bloom
+      for (const [j,tip] of paths[id].entries()) {
+        const [u,v] = places[j]
+        const x = posX+(u-posX)*bloom, y = posY+(v-posY)*bloom-slip
+        const extent = min(unit*.34,hypot(u-posX,v-posY)*.86,w*.38)
+        const diameter = extent*bloom*(j===selected ? 1.24 : .67+.33*pages[tip.id].scale)
+        const z=page.joints[j%page.joints.length].weight
+        const front = 1.55-.82*z
+        c.globalAlpha = bloom*(selected===-1 || selected===j ? 1 : .44)
+        guides[j]=bridge(c,book,tip,root,[x,y],unit*.41,phase)
+        specimen(tip.id,x-diameter*.5+dx*front,y-diameter*.5+dy*front,diameter,diameter,0,0,true)
+      }
+      c.globalAlpha = bloom
+      if (!narrow) {
+        const name = selected<0 ? id : links[selected]
+        word(name,pad,h*.08-slip,line,ink,3+pages[name].seed%3)
       }
       c.restore()
     }
@@ -169,9 +171,17 @@ export function folio(c,book) {
       } else if (narrow && links.length>4) {
         x=w*(.16+.34*(j%3)); y=h*(j<3 ? .78 : .9)
       }
+      const [u,v]=places[j] || [x,y], tip=paths[id][j]
+      const offset=unit*.13
+      const thetaOut=atan2(v-posY,u-posX)
+      x+=(u+offset*cos(thetaOut)-x)*bloom
+      y+=(v+offset*sin(thetaOut)-y)*bloom
       const [toX,toY,cell]=index[j]
       x+=(toX-x)*slip/h; y+=(toY-y)*slip/h
-      return [x,y,{cell:t>.997 ? cell : null,guide:f=>[x+(posX-x)*f,y+(posY-y)*f]}]
+      const guide = bloom>.6 && !slip ? guides[j] : f=>[x+(posX-x)*f,y+(posY-y)*f]
+      const side=unit*.205
+      const hit = bloom===1 && slip===0 ? {x:u-side/2,y:v-side/2,w:side,h:side} : null
+      return [x,y,{cell:t>.997 ? cell : hit,guide,tip}]
     })
   }
   return {paint,opening}

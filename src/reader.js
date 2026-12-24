@@ -103,8 +103,8 @@ function portal(target) {
       c.stroke()
     }
   }
-  a.onfocus = a.onmouseenter = () => highlight(true)
-  a.onblur = a.onmouseleave = () => highlight(a.matches(':focus-visible,:hover'))
+  a.onfocus = a.onmouseenter = () => { highlight(true); redraw() }
+  a.onblur = a.onmouseleave = () => { highlight(a.matches(':focus-visible,:hover')); redraw() }
   highlight(false)
   a.append(mark)
   const hit = document.createElement('span')
@@ -131,17 +131,19 @@ function draw() {
   }
   ctx.setTransform(ratio,0,0,ratio,0,0)
   const t = Math.max(0,Math.min(1,scrollY/(document.body.offsetHeight-h)))
-  const anchors = paint(id,w,h,t,reduced.matches ? 0 : performance.now()/1000,parallax)
+  const selected = Array.from(nav.children).findIndex(a=>a.matches(':hover,:focus-visible'))
+  const anchors = paint(id,w,h,t,reduced.matches ? 0 : performance.now()/1000,parallax,selected)
   grainWash(ctx,w,h)
   const side = Math.min(88,Math.max(62,Math.min(w,h)*.105),w/6.6,h/5)
   const positions = layout(anchors,nav.children.length,w,h,side)
   for (const [j,a] of Array.from(nav.children).entries()) {
     const [x,y,sx,sy,path] = positions[j]
     a.guide = path.guide
+    a.tip = path.tip
     const hit = a.lastElementChild
     if (path.cell) {
       const {x:cx,y:cy,w:width,h:height} = path.cell
-      hit.style.cssText = `position:absolute;left:${cx-x+side/2}px;top:${cy-y+side/2}px;width:${width}px;height:${height}px`
+      hit.style.cssText = `position:absolute;z-index:-1;left:${cx-x+side/2}px;top:${cy-y+side/2}px;width:${width}px;height:${height}px`
     } else hit.style.display = 'none'
     a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
     ctx.strokeStyle = ink
@@ -188,6 +190,9 @@ async function enter(link,target) {
   if (!reduced.matches) {
     const {x,y,width} = link.getBoundingClientRect()
     const ox = x+width/2, oy = y+width/2
+    const material = link.lastElementChild.getBoundingClientRect()
+    const focusX = material.width ? material.x+material.width*.5 : ox
+    const focusY = material.height ? material.y+material.height*.38 : oy
     const next = document.createElement('canvas')
     next.width = canvas.width
     next.height = canvas.height
@@ -205,7 +210,7 @@ async function enter(link,target) {
     canvas.style.transformOrigin = `${ox}px ${oy}px`
     canvas.animate([{transform:'none'}, {transform:target===book.pages[id].parent ? 'scale(.76)' : 'scale(1.7)',opacity:.12}],timing)
     refract ??= lens()
-    const reveal = refract?.(canvas,next,book,ox/innerWidth,oy/innerHeight,timing.duration) || next.animate([
+    const reveal = refract?.(canvas,next,book,focusX/innerWidth,focusY/innerHeight,timing.duration,link.tip) || next.animate([
       {clipPath:aperture(ox,oy,width*.38,width*.38)},
       {clipPath:aperture((ox+innerWidth/2)/2,(oy+innerHeight/2)/2,
         innerWidth*(vertical ? .19 : wide ? .85 : .49),innerHeight*(vertical ? .85 : wide ? .29 : .51)),offset:.62},
