@@ -7,7 +7,7 @@ const [, , out, version = 'dev'] = process.argv
 async function bundle(entry, define = {}) {
   const result = await build({
     entryPoints: [`src/${entry}.js`], bundle: true, minify: true,
-    write: false, define, legalComments: 'inline', target: 'es2020'
+    write: false, define, loader: { '.css':'text' }, legalComments: 'inline', target: 'es2020'
   })
   return result.outputFiles[0].text
 }

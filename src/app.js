@@ -14,13 +14,7 @@ function documents(seed) {
   const files = Object.fromEntries(book.pages.map((_, i) => [filename(i), `<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<style>
-body{margin:0;height:${book.pages[i].flow.length*100}vh;background:${book.paper};scrollbar-width:none}
-html{scrollbar-width:none}::-webkit-scrollbar{display:none}
-canvas,nav{position:fixed;inset:0;width:100%;height:100%}
-a{position:absolute;display:block;touch-action:manipulation;outline:none}
-</style>
-<body data-page="${i}"><canvas></canvas><nav></nav><script src="work.js"></script>`]))
+<body data-page="${i}" style="--paper:${book.paper};--ink:${book.ink};--dye:${book.dye};--foil:${book.foil}"><script src="work.js"></script>`]))
   files['work.js'] = code
   return files
 }

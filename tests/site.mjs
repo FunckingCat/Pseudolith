@@ -137,9 +137,11 @@ async function random(page) {
 
 async function isolatedHistory(page) {
   const first = await generate(page, '6b0540c1cb3a')
-  for (let id=1; id<=6; id++) {
-    await first.locator(`a[href="p${id}.html"]`).click()
+  for (let i=0;i<6;i++) {
+    const id=await first.locator('.front a.image').getAttribute('data-target')
+    await first.locator('.front a.image').click()
     await first.locator(`body[data-page="${id}"]`).waitFor()
+    assert.equal(await first.locator('main').getAttribute('data-depth'),String(i+1))
   }
   await button(page, 'Go Back').click()
   const second = await generate(page, 'entropy')
@@ -172,9 +174,12 @@ async function replay(page) {
 async function checkTargets(frame) {
   const usable = await frame.locator('a').evaluateAll(nodes => {
     const boxes = nodes.map(a => a.getBoundingClientRect())
-    return boxes.every((b,i) => b.width >= 44 && b.height >= 44 && b.left >= 0 && b.top >= 0 &&
-      b.right <= innerWidth && b.bottom <= innerHeight && boxes.every((c,j) => i===j ||
-        c.right <= b.left || c.left >= b.right || c.bottom <= b.top || c.top >= b.bottom))
+    const height=document.body.scrollHeight
+    return height>innerHeight*2 && !document.querySelector('nav,[data-fork],[data-last-stop]') &&
+      nodes.every(a=>a.hasAttribute('aria-label') && ['relative','static'].includes(getComputedStyle(a).position)) &&
+      boxes.every((b,i) => b.width>=44 && b.height>=44 && b.left>=-.1 && b.top+scrollY>=-.1 &&
+        b.right<=innerWidth+.1 && b.bottom+scrollY<=height+.5 && boxes.every((c,j) => i===j ||
+          c.right<=b.left || c.left>=b.right || c.bottom<=b.top || c.top>=b.bottom))
   })
   assert(usable, 'Clipped, overlapping or too small links')
 }
@@ -206,8 +211,8 @@ async function routes(page, url, names, id) {
   for (const name of reachable) {
     await page.goto(url + name)
     await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
-    const links = await page.locator('a').evaluateAll(nodes => nodes.map(a => a.getAttribute('href').replace(/^\.\//, '')))
-    assert(links.length>=3 && links.length<=6 && new Set(links).size===links.length)
+    const links = await page.locator('a').evaluateAll(nodes=>[...new Set(nodes.map(a=>a.getAttribute('href')))])
+    assert(links.length>=3 && links.length<=6, `Wrong number of destinations on ${name}`)
     for (const target of links) {
       assert(names.includes(target), `${name} -> ${target}`)
       if (!reachable.has(target)) distance.set(target,distance.get(name)+1)
@@ -235,7 +240,7 @@ async function routes(page, url, names, id) {
   let middle
   for (const [i,name] of path.entries()) {
     if (!i) continue
-    await page.locator(`a[href="${name}"]`).click()
+    await page.locator(`a[href="${name}"]`).first().click()
     await page.waitForURL(url+name)
     if (i===Math.floor(depth/2)) middle = await page.screenshot()
   }
@@ -268,23 +273,20 @@ async function exported(files, id, viewport) {
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
-          const crossref = page.locator('a:has(cite:visible)').first()
+          const crossref = page.locator('p a').first()
           const chapter = await crossref.getAttribute('href')
-          await crossref.locator('cite').tap()
+          await crossref.tap()
           await artwork(page,chapter.slice(1,-5))
           assert.equal(page.url(),url+'sample/'+chapter)
           await page.goBack()
           await artwork(page,'0')
-          await page.evaluate(()=>scrollTo(0,innerHeight*Number(document.body.dataset.lastStop)))
-          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-          const leaf = page.locator('a').last()
+          const leaf = page.locator('article.body figure a.image').last()
           const dest = await leaf.getAttribute('href')
-          const preview = leaf.locator('span')
-          await preview.waitFor()
+          await leaf.scrollIntoViewIfNeeded()
           await checkTargets(page)
-          const tile = await preview.boundingBox()
-          assert(tile.width>60 && tile.height>60)
-          await page.touchscreen.tap(tile.x+tile.width/2,tile.y+tile.height*.45)
+          const tile = await leaf.boundingBox()
+          assert(tile.width>60 && tile.height>60 && await page.evaluate(()=>scrollY>0))
+          await leaf.tap()
           await artwork(page,dest.slice(1,-5))
           assert.equal(page.url(),url+'sample/'+dest)
           await page.goBack()
@@ -320,17 +322,6 @@ function sheet(seed, shots) {
   writeFileSync(join(out, `${seed}.png`), PNG.sync.write(result, { deflateLevel: 4 }))
 }
 
-// Both ends of a branch must bear the same seal above the direction arrow.
-async function imprint(frame) {
-  return link(frame).locator('canvas').evaluate(canvas => {
-    const crop = document.createElement('canvas')
-    crop.width = canvas.width
-    crop.height = canvas.height*.54
-    crop.getContext('2d').drawImage(canvas,0,0)
-    return crop.toDataURL()
-  })
-}
-
 async function sample(page, seed) {
   console.log('Checking seed:', seed)
   const frame = await generate(page, seed)
@@ -339,30 +330,21 @@ async function sample(page, seed) {
   const shot = () => page.screenshot({ clip })
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
-  const atSection = async section => {
-    await frame.locator('body').evaluate((body,key)=>scrollTo(0,innerHeight*Number(body.dataset[key])),section)
-    await frame.locator('body').evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-  }
-  await atSection('chapter')
   await checkTargets(frame)
-  const illustrated=frame.locator('a:has(span:visible)')
-  assert.equal(await illustrated.count(),1,'Expected an illustration linked to the named chapter')
+  const inside = frame.locator('article.body figure').first()
+  await inside.scrollIntoViewIfNeeded()
+  await frame.locator('body').evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   const chapter=await shot()
-  assert(!chapter.equals(cover),'Chapter repeated the cover')
-  await atSection('fork')
-  await page.waitForTimeout(200)
-  assert(await scroll() > 0, 'Preview did not scroll')
-  await checkTargets(frame)
+  assert(!chapter.equals(cover),'Article repeated the lead')
+  const heading=frame.locator('h2 a').first()
+  await heading.evaluate(a=>a.scrollIntoView({block:'center'}))
   await page.mouse.move(2,2)
-  const destinations = await frame.locator('a').evaluateAll(nodes=>nodes.every(a=>{
-    const b=a.querySelector('span').getBoundingClientRect()
-    return b.width>=44 && b.height>=44 && a.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
-  }))
-  assert(destinations,'One or more branches are not clickable at the fork')
-  const scrolled = await shot()
-  const seal = await imprint(frame)
-  assert(!cover.equals(scrolled), 'No visual change on scroll')
-  await link(frame).click()
+  const before=await scroll()
+  assert(before>0,'Document did not scroll')
+  const scrolled=await shot()
+  assert(!cover.equals(scrolled),'No visual change on scroll')
+  const destination=await heading.getAttribute('href')
+  await heading.click()
   const motion = []
   for (const ms of [95,210,365,599]) {
     await frame.locator('body').evaluate((_,time) => {
@@ -372,27 +354,25 @@ async function sample(page, seed) {
       }
     },ms)
     if (ms!==599) {
-      const visible = await link(frame).evaluate(a => {
-        const box = a.getBoundingClientRect()
-        const hit = document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
-        return a.contains(hit) && box.x>=0 && box.y>=0 && box.right<=innerWidth && box.bottom<=innerHeight
-          && getComputedStyle(a).opacity==='1'
-      })
-      assert(visible, `Seal clipped or covered at ${ms}ms`)
+      assert.equal(await frame.locator('main').count(),2,'Destination did not unfold')
       motion.push(await shot())
     }
   }
-  const landing = await link(frame).boundingBox()
+  const arriving=frame.locator('main').last().locator('h1 canvas')
+  const landing=await arriving.boundingBox()
+  const name=await arriving.evaluate(c=>c.toDataURL())
   await frame.locator('body').evaluate(() => document.getAnimations().forEach(a => a.play()))
   await frame.locator('body[data-page]:not([data-page="0"]) canvas').first().waitFor()
   await page.mouse.move(2,2)
-  const inner = await shot()
-  assert(seal===await imprint(frame),'Return seal changed')
-  const end = await link(frame).boundingBox()
-  const miss = Math.hypot(landing.x+landing.width/2-end.x-end.width/2,landing.y+landing.height/2-end.y-end.height/2)
-  assert(miss<1, `Return seal missed by ${miss}px`)
+  const inner=await shot()
+  const title=frame.locator('h1 canvas')
+  assert.equal(await title.evaluate(c=>c.toDataURL()),name,'Arriving title changed')
+  const end=await title.boundingBox()
+  assert(Math.hypot(end.x-landing.x,end.y-landing.y)<1,'Title jumped at the end of the transition')
+  assert.equal(await frame.locator('a.back').getAttribute('href'),'index.html')
   assert(!motion[0].equals(scrolled) && !motion[1].equals(motion[2]) && !motion[1].equals(inner), 'No intermediate frame')
   const id = await current(frame)
+  assert.equal(destination,`p${id}.html`)
   assert.equal(await text(frame), '')
   await frame.locator('body').evaluate(() => scrollTo(0, innerHeight / 3))
   const position = await scroll()
@@ -404,6 +384,7 @@ async function sample(page, seed) {
   assert(bundled===source,'ZIP differs from preview')
   await page.evaluate(() => history.back())
   await frame.locator('body[data-page="0"] a').first().waitFor()
+  assert.equal(await scroll(),before,'Back did not restore the reading position')
   await page.evaluate(() => history.forward())
   await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()

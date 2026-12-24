@@ -20,7 +20,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      // A backward seal must always bring the visitor one step closer to the cover.
+      // The source link leads back to the referring publication.
       if (id) {
         assert.equal(links[0],pages[id].parent)
         assert(pages[id].parent < id)
@@ -40,7 +40,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
   }
 })
 
-test('stroke junctions can make both deep passages and broad entrances', () => {
+test('editions vary their breadth without forcing a numbered sequence', () => {
   const books = Array.from({length:100},(_,i)=>compose(`joint/${i}`))
   assert(books.some(b=>b.pages[0].links.length===3))
   assert(books.some(b=>b.pages[0].links.length===6))
@@ -62,18 +62,20 @@ test('districts keep one identity and neighbouring exhibits have distinct roles'
   assert.equal(hands.size,4)
 })
 
-test('publications vary the reading order without losing any destinations', () => {
-  const orders = new Set(), bindings = new Set()
+test('publications vary article lengths and use only local references', () => {
+  const editions=new Set()
   for (let i=0;i<100;i++) {
-    const book = compose(`leaf/${i}`)
-    bindings.add(book.binding)
-    orders.add(book.pages[0].flow.join('/'))
+    const book=compose(`leaf/${i}`)
     for (const page of book.pages) {
-      assert.equal(page.flow[0],0)
-      assert(page.flow.includes(1) && page.flow.includes('detail') && page.flow.includes('fork'))
-      assert(page.flow.lastIndexOf('walk')>page.flow.indexOf('walk'))
+      assert(!('flow' in page))
+      assert(page.articles.length>=3)
+      assert(page.articles.some(a=>a.plate))
+      for(const article of page.articles) {
+        assert(page.links.includes(article.subject))
+        assert(article.paragraphs>=2)
+      }
+      editions.add(page.articles.map(a=>a.paragraphs).join('/'))
     }
   }
-  assert.equal(bindings.size,5)
-  assert(orders.size>=12)
+  assert(editions.size>=12)
 })

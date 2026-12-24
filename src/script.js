@@ -1,70 +1,74 @@
-// Each hand has its own joints: enclosure and heart, paired cuts,
-// a travelling brush and its drops, or two tiers of a carved block.
+// A punch leaves a quadrant for a second cut. The other hands pair
+// folded uprights, hang cuts from a continuous fold, or share a diagonal.
 const hands = [
   [[
-    'M19 48C-3 15 23 7 50 7Q93 7 93 48T50 93Q7 93 7 68Q7 57 17 61',
-    'M53 8Q92 8 92 44V92H49Q8 92 8 51Q8 25 33 8V18',
-    'M9 33Q50 -17 91 33Q98 48 78 77Q50 109 22 77Q7 59 9 33ZM17 10H8',
-    'M70 85Q50 102 30 85Q-10 53 24 22Q50 -5 76 22Q100 43 85 61M92 79V92H81',
-    'M8 80V29Q8 8 32 8H68Q92 8 92 29V51Q92 92 54 92Q31 92 25 80',
-    'M12 12Q36 22 54 11C99 -7 108 85 57 85Q7 101 12 12ZM81 90H91',
-    'M26 92Q7 83 7 50T43 17Q87 -10 92 53Q92 89 47 92V82',
-    'M7 67Q21 60 12 39Q1 8 50 8T88 39Q79 60 93 67Q50 113 7 67Z'
+    'M46 4V27Q27 27 27 49Q27 79 58 79V54H96Q96 96 49 96Q4 96 4 51Q4 6 46 4Z',
+    'M5 5H45V44A28 28 0 0 0 73 72V53H95V95H46V83Q15 77 19 43L27 25H5Z',
+    'M45 4Q45 57 4 57V28Q24 28 24 4ZM5 68Q49 68 51 54H96L77 74H54V96Q16 96 5 68Z',
+    'M4 96V47Q4 5 45 5V47H24V64Q52 47 96 55Q94 94 58 96L69 74Q23 77 4 96Z',
+    'M7 5H45L22 54H73L95 92H64Q64 68 39 68V96Q-10 87 7 5Z',
+    'M4 6Q45 6 45 42Q19 27 19 51H96V74H48Q48 95 18 95L30 74H4Z',
+    'M4 5H44V23H23V42Q52 43 52 96H23V65H4ZM62 95V54Q95 54 95 78Z',
+    'M44 4L34 34Q4 47 34 68L45 52H95Q95 96 42 96Q4 96 4 56V24Z'
   ],[
-    'M34 41Q49 20 65 42V64H40V55', 'M36 34V51Q36 76 64 58V34',
-    'M35 50Q47 15 65 50Q47 85 35 50Z', 'M35 44H65M44 63H56',
-    'M37 64Q37 33 64 33M59 60V62', 'M33 53Q46 25 54 50T68 48',
-    'M35 36Q66 36 66 64L38 58', 'M38 40V60M62 36V51'
+    'M55 5A40 40 0 0 1 95 45H55Z', 'M55 4H95V44Q55 44 55 4Z',
+    'M55 45V5H95V20H72V45Z', 'M55 45Q55 5 95 5V25L75 45Z',
+    'M55 5L95 24L55 45Z', 'M55 5H71V44H55ZM82 5H95V31H82Z',
+    'M55 25A20 20 0 1 1 95 25A20 20 0 1 1 55 25Z', 'M55 5H95L79 20V45H63V20Z'
   ]],
   [[
-    'M4 13L46 6L20 30L15 94ZM44 32L35 80L29 50Z',
-    'M5 8L44 43L9 34L44 58L5 92L16 59Z',
-    'M6 22L39 5L28 63L9 82ZM19 95L45 51L43 81Z',
-    'M6 6L24 15L12 78ZM26 20L47 10L32 94Z',
-    'M4 17L46 6L20 28ZM6 32L45 28L24 46L18 95Z',
-    'M4 46L42 5L23 43L46 91L8 70L21 65Z',
-    'M6 5L46 25L21 26L45 53L8 92L20 51Z',
-    'M5 8L42 15L12 38ZM5 43L42 42L10 62ZM5 71L45 58L20 95Z'
+    'M5 4H43V23Q23 23 23 45V78L5 96Z',
+    'M5 5Q44 5 44 45L24 36V96L5 76V54L15 41Z',
+    'M5 31L43 4V42Q21 42 21 64L43 52V75L5 95Z',
+    'M6 4L25 20V64Q25 84 44 66V96Q6 96 6 63ZM36 5H45V36H36Z',
+    'M5 5H43Q43 30 23 39V95H5V63L15 52H5ZM34 60L44 48V82H34Z',
+    'M5 4L43 29V53L23 40V56L43 70Q43 96 5 96Z',
+    'M44 5V27H23V47H43V63H23V79L5 96V26Z',
+    'M5 6H22V49H5ZM44 5V95L5 68Q27 68 27 39V23Z'
   ],null],
   [[
-    'M0 56C75 68 19 5 64 4C51 19 81 60 100 56V61C62 66 55 42 54 31Q51 72 0 61Z',
-    'M0 56C69 56 48 1 32 25C24 39 74 61 100 56V61C12 66 4 12 40 9C83 5 56 66 0 61Z',
-    'M0 56Q24 54 23 9Q40 17 36 46Q60 41 74 4Q68 58 100 56V61Q66 65 59 39Q37 61 0 61Z',
-    'M0 56C36 61 9 17 42 13L87 5C73 23 35 14 35 32Q39 60 100 56V61C48 68 31 52 27 41Q25 64 0 61Z',
-    'M0 56Q28 56 54 5C59 26 24 48 56 49Q77 48 88 16Q89 55 100 56V61Q75 62 76 46Q44 66 32 47Q19 63 0 61Z',
-    'M0 56Q47 56 67 5Q90 26 51 41Q64 57 100 56V61Q60 66 37 47Q15 63 0 61Z',
-    'M0 56Q22 57 28 23Q44 29 38 47Q56 28 54 5Q74 9 63 43Q72 59 100 56V61Q65 64 54 40Q30 66 0 61Z',
-    'M0 56C48 57 6 2 65 6Q38 14 45 38Q75 19 82 30Q51 39 49 48Q61 59 100 56V61Q62 65 36 52Q20 65 0 61Z'
+    'M0 34H100V46H72Q72 81 24 96L44 65V46H0Z',
+    'M0 34H24L63 70V34H100V46H85V96Q38 96 14 46H0Z',
+    'M0 34H100V46H49V72L75 55V78L22 96V46H0Z',
+    'M0 34H35V61L67 34H100V46H84L58 70L82 96H52L35 79L10 93V46H0Z',
+    'M0 34Q48 34 48 73Q62 65 62 34H100V46H86Q86 96 22 96Q38 46 0 46Z',
+    'M0 34H22L49 52V34H100V46H77V79L57 96V71L10 46H0Z',
+    'M0 34H100V46H67L84 77Q42 77 42 46H32V96L11 77V46H0Z',
+    'M0 34H48V53L75 34H100V46H90L20 96V46H0Z'
   ],[
-    'M34 70Q48 73 43 95Q25 83 34 70', 'M35 93Q55 85 57 70L71 73Q62 94 35 93',
-    'M26 73Q56 89 74 71Q63 106 26 73', 'M28 75L43 70L38 86ZM52 79L69 73L62 91Z',
-    'M32 89Q41 58 68 80Q49 77 32 89', 'M25 77L38 69L45 81L32 90ZM54 77L66 71L63 84Z',
-    'M30 80Q62 61 63 94Q54 79 30 80', 'M33 71L66 73Q47 78 46 97Z'
+    'M15 24L48 3H78L50 24Z', 'M23 3H78V24H55Z',
+    'M15 24V4H41V24ZM55 24L84 3V24Z', 'M22 24L49 3L79 24Z',
+    'M17 3L46 13L75 3V24H42Z', 'M20 3H44V24H20Z',
+    'M17 24V3H83L65 14H40V24Z', 'M20 3H46V24ZM57 3H83V24Z'
   ]],
   [[
-    'M6 45V6H65V20H83V6H94V45H51V32H67V27H40V45Z',
-    'M6 45V26H22V6H53V19H37V32H66V6H94V45Z',
-    'M6 6H94V20H54V45H37V20H24V45H6ZM67 30H94V45H67Z',
-    'M6 45V6H27V31H41V16H57V31H73V6H94V45Z',
-    'M6 6H36V18H63V6H94V32H77V45H21V32H6Z',
-    'M6 45V6H94V45H74V19H59V34H44V19H29V45Z',
-    'M6 6H55V20H34V45H6ZM66 6H94V45H47V32H66Z',
-    'M6 6H22V22H36V6H94V32H78V45H60V21H47V45H6Z'
+    'M4 90V35Q4 4 35 4H90L70 24H36Q24 24 24 36V70Z',
+    'M4 4H89Q54 39 22 22Q39 54 4 89Z',
+    'M4 4H32L56 28L42 51L24 33V70L4 90ZM50 4H90L70 24Z',
+    'M5 5H89L49 45V24H25V69L5 89Z',
+    'M5 89V40L40 5H65L25 45V69ZM5 5H24L5 24ZM37 57L85 9Q85 38 37 57Z',
+    'M4 4Q54 4 54 40H38Q19 40 4 60ZM65 29V4H90Z',
+    'M4 4H90L72 22H22V34H60L37 57H4ZM4 69H25L4 90Z',
+    'M4 48Q40 48 40 4H89L67 26H51Q49 61 4 90ZM4 4H28Q28 28 4 28Z'
   ],null]
 ]
 
 export function writing(c,book) {
   const {hand,pen,bend,spread,orbit,lean} = book
   const [roots,marks] = hands[hand]
-  const angle = hand===2 ? (lean<0 ? Math.PI : 0) : Math.PI/2*Math.floor(4*spread)
+  const angle = hand===2 ? (orbit>.5 ? Math.PI : 0) : Math.PI/2*Math.floor(4*spread)
   const split = .75+.5*pen
   const left = new DOMMatrix(), right = new DOMMatrix()
   if (hand===1) {
     left.scaleSelf(split,1)
     right.translateSelf(100,lean<0 ? 100 : 0).scaleSelf(split-2,lean<0 ? -1 : 1)
+  } else if (hand===2) {
+    const fold = 28+24*spread
+    left.translateSelf(0,fold).scaleSelf(1,(96-fold)/62).translateSelf(0,-34)
+    right.scaleSelf(1,(fold-10)/24)
   } else if (hand===3) {
-    left.scaleSelf(1,split)
-    right.translateSelf(lean<0 ? 100 : 0,100).scaleSelf(lean<0 ? -1 : 1,split-2)
+    right.translateSelf(100,100).scaleSelf(-1,-1)
+    if (lean<0) right.rotateSelf(90).scaleSelf(1,-1)
   }
   // Use two three-bit components; their combination distinguishes 64 pages.
   const strides = [5,13,19,27]
@@ -84,16 +88,8 @@ export function writing(c,book) {
     ctx.rotate(angle)
     ctx.translate(-50,-50)
     ctx.globalAlpha *= opacity
-    if (hand===0) {
-      ctx.setLineDash([])
-      ctx.lineCap = ctx.lineJoin = 'round'
-      ctx.lineWidth = 7+pen*3
-      ctx.strokeStyle = color
-      ctx.stroke(types[id&63])
-    } else {
-      ctx.fillStyle = color
-      ctx.fill(types[id&63])
-    }
+    ctx.fillStyle = color
+    ctx.fill(types[id&63])
     ctx.restore()
   }
 
@@ -126,7 +122,7 @@ export function writing(c,book) {
     return index(stem[i] ?? (id+strides[i%4]*i)&63)
   }
 
-  function word(id,x,y,size,color,count=4,limit=count*size) {
+  function word(id,x,y,size,color,count=4,limit=count*size,ctx=c) {
     const run = []
     let advance = 0
     for (let i=0;i<count;i++) {
@@ -134,7 +130,8 @@ export function writing(c,book) {
       const width = [.96,.66+spread*.18,.62+(glyph%4)*.11,.86][hand]
       const current = profile(glyph)
       const prev = run.at(-1)
-      if (prev && hand===2) advance = prev.start+prev.width
+      // Lap the connecting fold slightly to prevent hairlines at large sizes.
+      if (prev && hand===2) advance = prev.start+prev.width*.99
       else if (prev) {
         let fit = 0
         for (let j=0;j<16;j++) {
@@ -153,27 +150,9 @@ export function writing(c,book) {
     for (const letter of run) {
       const center = (letter.start+letter.width/2)*em
       const rtl = hand===2
-      draw(letter.glyph,x+(rtl ? units*em-center : center),y,letter.width*em,em,color)
+      draw(letter.glyph,x+(rtl ? units*em-center : center),y,letter.width*em,em,color,1,ctx)
     }
     return units*em
   }
-  // The cut of the first letter also defines the section of a vaulted room.
-  // Retain a clear core through narrow strokes and gaps between diacritics.
-  function opening(id) {
-    const {left,right} = profile(index(id))
-    const outline = []
-    for (const side of [-1,1]) {
-      const edge = side===1 ? right : left
-      for (let i=0;i<16;i++) {
-        const j = side===1 ? i : 15-i
-        const y = (j+.5)/8-1
-        const reach = Math.max(.28,side*(edge[j]-.5)*2)
-        const x = side*(.35+.65*reach)
-        if (hand===3) outline.push([x,y-1/16*side],[x,y+1/16*side])
-        else outline.push([x,y])
-      }
-    }
-    return outline
-  }
-  return {sign,word,opening}
+  return {sign,word}
 }
