@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pseudolith</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; font:16px 'Helvetica Neue',Arial,sans-serif; color:#f5f5f2; background:#000 }
+body { margin:0; height:100dvh; display:grid; place-items:center }
+form { width:min(84vw,24rem); position:relative }
+h1 { margin:0 0 32px; text-align:center; font-size:min(18vw,82px); line-height:1; letter-spacing:-.063em; font-weight:700; padding-right:.07em }
+input, button { font:inherit; border:1px solid #555; border-radius:4px; background:#000; color:inherit }
+input { width:100%; padding:0 14px; height:52px; text-align:center; caret-color:white }
+input:focus { border-color:white; outline:none }
+div { display:flex; gap:10px; margin-top:10px }
+button { flex:1; cursor:pointer; padding:14px; font-weight:500; letter-spacing:-.025em }
+button:hover { background:#252525 }
+button:focus-visible { outline:2px solid white; outline-offset:3px }
+button[type=submit] { background:#f5f5f2; border-color:transparent; color:#000 }
+button[type=submit]:hover { background:#dadad8 }
+button:disabled { opacity:.5; cursor:progress }
+main:not([hidden]) { display:grid; grid-template-rows:auto 1fr; width:100%; height:100%; min-height:0 }
+header { display:flex; align-items:center; gap:8px; padding:8px 12px 8px 18px; font-size:14px }
+small { margin-right:auto; font:13px monospace; color:#aaa }
+header button { flex:none; padding:7px 14px; border-color:#404040 }
+iframe { width:100%; height:100%; border:0; min-height:0 }
+output:not(:empty) { position:absolute; margin-top:6px; background:black; color:#ffb5ab; padding:8px; z-index:1 }
+header output { top:46px; right:12px }
+</style>
+<form>
+  <h1>Pseudolith</h1>
+  <input aria-label="Seed" autocomplete="off" spellcheck="false" autofocus>
+  <div><button type="button">Random</button><button type="submit">Generate</button></div>
+  <output role="alert"></output>
+</form>
+<main hidden>
+  <header><small>BUILD</small><button>Download</button><button>Go Back</button><output role="alert"></output></header>
+  <iframe title="Preview"></iframe>
+</main>
+<script>SCRIPT</script>
+</html>

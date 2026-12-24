@@ -1,0 +1,292 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { unzipSync } from 'fflate'
+import { chromium } from 'playwright'
+import { PNG } from 'pngjs'
+
+const [, , out, number, ...seeds] = process.argv
+const version = `v${number}`
+const wide = { width: 1280, height: 800 }
+assert(seeds.length && seeds.every(seed => !seed.includes('/')), 'Missing or unsafe seeds')
+
+// Only serve the built index or the files actually extracted from this download.
+async function serve(dir, names, run) {
+  assert(lstatSync(dir).isDirectory())
+  for (const name of names) assert(lstatSync(join(dir, name)).isFile())
+  const server = createServer((req, res) => {
+    const file = req.url.replace(/^\/(sample\/)?/, '') || 'index.html'
+    if (!names.includes(file)) return res.writeHead(404).end()
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(readFileSync(join(dir, file)))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    return await run(`http://127.0.0.1:${server.address().port}/`)
+  } finally {
+    server.close()
+  }
+}
+
+async function visit(url, options, run) {
+  const page = await browser.newPage({ viewport: wide, serviceWorkers: 'block', ...options })
+  page.setDefaultTimeout(8000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.stack))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('requestfailed', req => errors.push(`${req.url()} ${req.failure().errorText}`))
+  page.on('response', res => { if (res.status() >= 400) errors.push(`${res.status()} ${res.url()}`) })
+  await page.context().route('**/*', route => {
+    const target = route.request().url()
+    if (target.startsWith(url)) return route.continue()
+    errors.push(`Unexpected request: ${target}`)
+    return route.abort()
+  })
+  await page.context().routeWebSocket('**/*', socket => {
+    errors.push(`Unexpected socket: ${socket.url()}`)
+    return socket.close()
+  })
+  try {
+    if (options.isMobile) await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind.includes('webgl') ? null : get.call(this, kind, ...args)
+      }
+    })
+    await page.goto(url)
+    return await run(page)
+  } finally {
+    await page.close()
+    if (errors.length) throw Error(`${url}\n${errors.join('\n')}`)
+  }
+}
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const input = page => page.locator('form input')
+const preview = page => page.frameLocator('iframe')
+const link = frame => frame.locator('a[href]').first()
+const current = frame => frame.locator('body').getAttribute('data-page')
+const text = async frame => (await frame.locator('body').innerText()).replace(/\s/g, '').toLowerCase()
+
+async function entry(page) {
+  await input(page).waitFor()
+  assert.equal(await text(page), 'pseudolithrandomgenerate')
+  assert.equal(await page.locator('h1:visible').textContent(), 'Pseudolith')
+  assert.equal(await page.locator('input:visible').count(), 1)
+  assert.equal(await page.getByRole('button').count(), 2)
+  assert.equal(await page.locator('iframe:visible').count(), 0)
+  return input(page).inputValue()
+}
+
+async function generate(page, seed, action = 'Generate') {
+  if (seed !== undefined) await input(page).fill(seed)
+  const start = performance.now()
+  if (action === 'Enter') await input(page).press('Enter')
+  else await button(page, action).click()
+  const frame = preview(page)
+  await frame.locator('body[data-page="0"] canvas').first().waitFor()
+  await frame.locator('body').evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const paint = Math.round(performance.now() - start)
+  await link(frame).click({ trial: true })
+  console.log(`${seed ?? 'repeat'} ${action}: canvas + paint ${paint}ms, clickable ${Math.round(performance.now() - start)}ms`)
+  assert.equal(await text(page), `${version}downloadgoback`)
+  assert.equal(await page.locator('header small:visible').innerText(), version)
+  assert.equal(await text(frame), '')
+  return frame
+}
+
+async function download(page) {
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Download').click()])
+  const bytes = readFileSync(await file.path())
+  const files = unzipSync(bytes)
+  const names = Object.keys(files)
+  assert(names.length >= 3 && names.includes('index.html'))
+  assert(names.every(name => /^(index|p[1-9]\d*)\.html$/.test(name)), `Unexpected ZIP paths: ${names}`)
+  console.log(`ZIP ${bytes.length} bytes, ${names.length} pages`)
+  return files
+}
+
+function same(a, b) {
+  assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort())
+  for (const name in a) assert.equal(Buffer.compare(a[name], b[name]), 0, `Changed ${name}`)
+}
+
+async function random(page) {
+  await entry(page)
+  const frame = await generate(page, 'ignore this field', 'Random')
+  await link(frame).click()
+  await frame.locator('body[data-page]:not([data-page="0"]) canvas').first().waitFor()
+  const id = await current(frame)
+  const files = await download(page)
+  assert.equal(await current(frame), id)
+  await button(page, 'Go Back').click()
+  const seed = await entry(page)
+  assert(seed && seed !== 'ignore this field')
+  console.log('Random seed:', seed)
+  await generate(page)
+  same(files, await download(page))
+  await button(page, 'Go Back').click()
+  await generate(page, '')
+  await button(page, 'Go Back').click()
+  assert(await entry(page), 'Empty Generate did not record a seed')
+}
+
+async function replay(page) {
+  const a = 'Край <b id="probe">&</b> \u{1f310}'
+  const results = []
+  for (const seed of [a, 'other seed', a.normalize('NFC')]) {
+    await generate(page, seed, 'Enter')
+    assert.equal(await page.locator('#probe').count(), 0)
+    const files = await download(page)
+    for (const bytes of Object.values(files)) assert(!Buffer.from(bytes).includes(seed), 'Seed leaked into ZIP')
+    results.push(files)
+    await button(page, 'Go Back').click()
+    assert.equal((await entry(page)).normalize('NFC'), seed.normalize('NFC'))
+  }
+  same(results[0], results[2])
+  assert(Buffer.compare(results[0]['index.html'], results[1]['index.html']), 'B repeated A')
+}
+
+async function checkTargets(frame) {
+  const usable = await frame.locator('a').evaluateAll(nodes => {
+    const boxes = nodes.map(a => a.getBoundingClientRect())
+    return boxes.every((b,i) => b.width >= 44 && b.height >= 44 && b.left >= 0 && b.top >= 0 &&
+      b.right <= innerWidth && b.bottom <= innerHeight && boxes.every((c,j) => i===j ||
+        c.right <= b.left || c.left >= b.right || c.bottom <= b.top || c.top >= b.bottom))
+  })
+  assert(usable, 'Clipped, overlapping or too small links')
+}
+
+async function artwork(page, id) {
+  await page.locator(`body[data-page="${id}"] canvas`).first().waitFor()
+  assert.equal(await text(page), '')
+  assert.equal(await page.locator('header, iframe, form, button').count(), 0)
+  assert.equal(await page.locator('a:not([href])').count(), 0)
+  await link(page).waitFor()
+  await checkTargets(page)
+}
+
+async function routes(page, url, names, id) {
+  await artwork(page, '0')
+  await link(page).press('Enter')
+  await page.waitForURL(`${url}p${id}.html`)
+  await artwork(page, id)
+  await page.reload()
+  await artwork(page, id)
+  await page.goBack()
+  await artwork(page, '0')
+  await page.goForward()
+  await artwork(page, id)
+
+  const graph = new Map()
+  const reachable = new Set(['index.html'])
+  for (const name of reachable) {
+    await page.goto(url + name)
+    await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
+    const links = await page.locator('a').evaluateAll(nodes => nodes.map(a => a.getAttribute('href').replace(/^\.\//, '')))
+    for (const target of links) {
+      assert(names.includes(target), `${name} -> ${target}`)
+      reachable.add(target)
+    }
+    graph.set(name, links)
+  }
+  assert.deepEqual(reachable, new Set(names), 'Unreachable pages')
+  const returning = new Set(['index.html'])
+  for (const to of returning) for (const [from, links] of graph) if (links.includes(to)) returning.add(from)
+  assert.deepEqual(returning, reachable, 'No route back')
+}
+
+async function exported(files, id, viewport) {
+  const dir = mkdtempSync(join(tmpdir(), 'site-'))
+  try {
+    for (const [name, bytes] of Object.entries(files)) writeFileSync(join(dir, name), bytes)
+    const names = Object.keys(files)
+    return await serve(dir, names, async url => {
+      const phone = { viewport: { width: 360, height: viewport.height }, deviceScaleFactor: 2,
+        isMobile: true, hasTouch: true, reducedMotion: 'reduce' }
+      const [, portrait] = await Promise.all([
+        visit(url, { viewport }, page => routes(page, url, names, id)),
+        visit(url + 'sample/', phone, async page => {
+          await artwork(page, '0')
+          const shot = await page.screenshot()
+          await link(page).tap()
+          await artwork(page, id)
+          assert.equal(page.url(), `${url}sample/p${id}.html`)
+          return shot
+        })
+      ])
+      return portrait
+    })
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+}
+
+function sheet(seed, shots) {
+  const pictures = shots.map(shot => PNG.sync.read(shot))
+  const { width, height } = pictures[0]
+  const result = new PNG({ width: width * 2 + pictures[4].width, height: height * 2 })
+  pictures.forEach((pic, i) => {
+    assert(pic.data.some((value, k) => value !== pic.data[k % 4]), `Blank frame ${i}`)
+    const x = i === 4 ? 2 * width : (i % 2) * width
+    PNG.bitblt(pic, result, 0, 0, pic.width, pic.height, x, i === 2 || i === 3 ? height : 0)
+  })
+  writeFileSync(join(out, `${seed}.png`), PNG.sync.write(result, { deflateLevel: 4 }))
+}
+
+async function sample(page, seed) {
+  console.log('Checking seed:', seed)
+  const frame = await generate(page, seed)
+  const source = await page.locator('iframe').getAttribute('srcdoc')
+  const clip = await page.locator('iframe').boundingBox()
+  const shot = () => page.screenshot({ clip })
+  const cover = await shot()
+  const scroll = () => frame.locator('body').evaluate(() => scrollY)
+  await frame.locator('body').evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2))
+  await page.waitForTimeout(200)
+  assert(await scroll() > 0, 'Preview did not scroll')
+  await checkTargets(frame)
+  const scrolled = await shot()
+  assert(!cover.equals(scrolled), 'No visual change on scroll')
+  await link(frame).click()
+  await frame.locator('body').evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 210
+    }
+  })
+  const transition = await shot()
+  await frame.locator('body').evaluate(() => document.getAnimations().forEach(a => a.play()))
+  await frame.locator('body[data-page]:not([data-page="0"]) canvas').first().waitFor()
+  const inner = await shot()
+  assert(!transition.equals(scrolled) && !transition.equals(inner), 'No intermediate frame')
+  const id = await current(frame)
+  assert.equal(await text(frame), '')
+  await frame.locator('body').evaluate(() => scrollTo(0, innerHeight / 3))
+  const position = await scroll()
+  const files = await download(page)
+  assert.equal(await current(frame), id)
+  assert.equal(await scroll(), position)
+  assert.equal(Buffer.compare(files['index.html'], Buffer.from(source)), 0, 'ZIP differs from preview')
+  await button(page, 'Go Back').click()
+  assert.equal(await entry(page), seed)
+  const phone = await exported(files, id, { width: clip.width, height: clip.height })
+  sheet(seed, [cover, scrolled, transition, inner, phone])
+  console.log(`${seed}: preview, scroll, transition, p${id}, ZIP / + /sample/, all routes, history, keyboard, touch OK`)
+}
+
+console.log(version, '1280x800 + portrait 360px @2x (reduced motion, no WebGL), no autoplay or external network', seeds)
+const browser = await chromium.launch({ channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
+  args: ['--autoplay-policy=user-gesture-required'] })
+try {
+  await serve(join(out, 'site'), ['index.html'], async url => {
+    await Promise.all([visit(url, {}, random), visit(url, {}, replay)])
+    console.log('Random -> Download -> Go Back -> Generate, empty Generate, Unicode/HTML A -> B -> A byte equality OK')
+    for (const seed of seeds) await visit(url, {}, page => sample(page, seed))
+  })
+} finally {
+  await browser.close()
+}

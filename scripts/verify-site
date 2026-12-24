@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+OUT=$1
+NNN=$2
+python3 -m unittest discover -s tests
+node --test tests/*.test.js
+node scripts/build.js "$OUT/site" "v$NNN"
+node tests/site.mjs "$@"
