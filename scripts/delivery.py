@@ -4,6 +4,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -19,6 +20,8 @@ candidate = base / 'candidate'
 releases = base / 'releases'
 current = base / 'current'
 controls = ['abyss', 'monolith', 'entropy', 'void']
+reports = {'review.md', 'variety.md', 'architecture.md'}
+domains = 'corpus language script layout form scene motion interaction'.split()
 phases = {20: 'Прекрати расширение, интегрируй работы.',
           25: 'Проверяй сборку, браузер и art-director.',
           30: 'Пора закрыть этап: ship или miss. Доведи проверку, не прерывай её.'}
@@ -92,7 +95,7 @@ def fingerprint(folder):
     digest = hashlib.sha256()
     for path in sorted(folder.rglob('*')):
         require(not path.is_symlink(), 'No symlinks in release')
-        if path.is_file() and path not in (folder/'manifest.json', folder/'review.md'):
+        if path.is_file() and str(path.relative_to(folder)) not in reports | {'manifest.json'}:
             digest.update(str(path.relative_to(folder)).encode() + b'\0')
             with path.open('rb') as f:
                 for block in iter(lambda: f.read(1048576), b''):
@@ -119,13 +122,50 @@ def prepare(build=build_site):
     build(candidate, seeds, number)
     index = candidate/'site/index.html'
     require(index.is_file() and index.stat().st_size, 'Missing site/index.html')
-    for seed in seeds:
+    for seed in [*seeds, 'layouts', 'lettering']:
         with (candidate/(seed+'.png')).open('rb') as image:
             require(image.read(8) == b'\x89PNG\r\n\x1a\n', 'Invalid PNG')
+    sample = load(candidate/'diversity.json')
+    blind = sample.get('seeds', [])
+    require(len(blind) == len(set(blind)) == 24 and all(
+            sample.get(key) and len(set(sample[key][0].get('seeds', []))) == 2 and
+            set(sample[key][0]['seeds']).issubset(blind) for key in ('layouts', 'lettering')),
+            'Need 24 distinct samples and nearest pairs for layout and lettering')
     require(clean_head() == head, 'Sources changed during checks')
     save(candidate/'manifest.json', dict(head=head, number=number, seeds=seeds,
          cycle=s['cycle'], digest=fingerprint(candidate)))
-    print('Ready for art-director:', number, seeds)
+    print('Ready for three independent reviews:', number, seeds)
+
+
+def check_reviews(manifest):
+    def read(name):
+        path = candidate/name
+        require(path.is_file(), f'Missing {name}')
+        return path.read_text().splitlines()
+
+    art = read('review.md')
+    comparison = '\n'.join(art[3:])
+    require(art[:3] == ['PASS', 'Стиль: PASS', 'Амбиция: PASS'] and
+            any(seed in comparison for seed in controls) and
+            any(seed in comparison for seed in manifest['seeds'] if seed not in controls),
+            'Need a new design and comparison on candidate seeds')
+    sample = load(candidate/'diversity.json')
+    variety = read('variety.md')
+    evidence = '\n'.join(variety[3:])
+    require(variety[:3] == ['PASS', 'Вариативность: PASS', 'Письмо: PASS'] and
+            all(seed in evidence for key in ('layouts', 'lettering') for seed in sample[key][0]['seeds']),
+            'Need independent layout and lettering decisions on both nearest pairs')
+    audit = read('architecture.md')
+    prior = load(current/'manifest.json').get('head', 'initial')
+    require(audit[:2] == ['PASS', prior[:12]+'..'+manifest['head'][:12]] and len(audit)==2+len(domains),
+            'Need an architecture audit against the current Stable')
+    changed = 0
+    for key, line in zip(domains, audit[2:]):
+        status, _, proof = line.partition(' — ')
+        require(status in (key+': NEW', key+': SAME') and re.search(r'\.\w+:\d+', proof) and
+                any(seed in proof for seed in manifest['seeds']), f'Missing evidence for {key}')
+        changed += status == key+': NEW'
+    require(changed*2 >= len(domains), 'Less than half the generator architecture changed')
 
 
 def finish(action, summary):
@@ -137,12 +177,8 @@ def finish(action, summary):
     if action == 'ship':
         m = load(candidate/'manifest.json')
         require(m.get('cycle') == s['cycle'] and m['head'] == clean_head(), 'Re-run prepare')
-        review = candidate/'review.md'
-        verdict = review.read_text().splitlines() if review.is_file() else []
-        require(verdict[:3] == ['PASS', 'Амбиция: PASS', 'Стиль: PASS'] and
-                any(line.strip() for line in verdict[3:]),
-                'Need PASS, Амбиция: PASS, Стиль: PASS and a comparison with Stable')
         require(fingerprint(candidate) == m['digest'], 'Candidate changed; re-run prepare')
+        check_reviews(m)
         n = m['number']
         require(n.isdigit(), 'Invalid version')
         target = releases/n

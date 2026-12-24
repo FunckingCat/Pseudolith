@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
+import { diversity } from './diversity.mjs'
 import { compose, filename } from '../src/score.js'
 
 const [, , out, number, ...seeds] = process.argv
@@ -91,7 +92,13 @@ async function generate(page, seed, action = 'Generate') {
   await frame.locator('body[data-page="0"] canvas').first().waitFor()
   await frame.locator('body').evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const paint = Math.round(performance.now() - start)
-  await link(frame).click({ trial: true })
+  const first=await frame.locator('a').evaluateAll(nodes=>nodes.findIndex(a=>{
+    const r=a.getBoundingClientRect()
+    return r.bottom>0 && r.top<innerHeight && a.contains(document.elementFromPoint(
+      (r.left+r.right)/2,(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2))
+  }))
+  assert(first>=0,'No accessible link on the first screen')
+  assert.equal(await frame.locator('body').evaluate(()=>scrollY),0)
   console.log(`${seed ?? 'repeat'} ${action}: canvas + paint ${paint}ms, clickable ${Math.round(performance.now() - start)}ms`)
   assert.equal(await text(page), `${version}downloadgoback`)
   assert.equal(await page.locator('header small:visible').innerText(), version)
@@ -412,6 +419,7 @@ try {
       visit(url, { reducedMotion:'reduce' }, isolatedHistory)
     ])
     console.log('Random -> Download -> Go Back -> Generate, empty Generate, Unicode/HTML A -> B -> A byte equality OK')
+    await visit(url, { viewport:{width:1200,height:760}, deviceScaleFactor:1/3, reducedMotion:'reduce' }, page=>diversity(page,out))
     for (const seed of seeds) await visit(url, {}, page => sample(page, seed))
   })
 } finally {

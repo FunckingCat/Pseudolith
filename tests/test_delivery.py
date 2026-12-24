@@ -60,24 +60,47 @@ class Delivery(unittest.TestCase):
         def build(folder, seeds, number):
             (folder/'site').mkdir()
             (folder/'site/index.html').write_text('v'+number)
-            for seed in seeds:
+            d.save(folder/'diversity.json', dict(seeds=[f'seed{i}' for i in range(24)],
+                 layouts=[dict(seeds=['seed1','seed2'])], lettering=[dict(seeds=['seed3','seed4'])]))
+            for seed in [*seeds, 'layouts', 'lettering']:
                 (folder/(seed+'.png')).write_bytes(b'\x89PNG\r\n\x1a\n' + b'test')
         d.prepare(build)
         with self.assertRaises(SystemExit):
             d.finish('ship', 'missing review')
-        for verdict in ['PASS\nIndependent review',
-                        'REVISE\nАмбиция: PASS\nСтиль: PASS\nBroken',
-                        'PASS\nАмбиция: REVISE\nСтиль: PASS\nToo small',
-                        'PASS\nАмбиция: PASS\nSame style',
-                        'PASS\nАмбиция: PASS\nСтиль: REVISE\nRecolour',
-                        'PASS\nАмбиция: PASS\nСтиль: PASS\n']:
-            (d.candidate/'review.md').write_text(verdict)
-            with self.assertRaises(SystemExit):
-                d.finish('ship', 'insufficient verdict')
-            self.assertFalse(d.current.exists())
-        def ship():
-            (d.candidate/'review.md').write_text('PASS\nАмбиция: PASS\nСтиль: PASS\nIndependent comparison')
+        def reviews():
+            prev = d.load(d.current/'manifest.json').get('head', 'initial')
+            manifest = d.load(d.candidate/'manifest.json')
+            head = manifest['head']
+            audit = ['PASS', prev[:12]+'..'+head[:12]]
+            for i, key in enumerate('corpus language script layout form scene motion interaction'.split()):
+                audit.append(key+(': NEW' if i<4 else ': SAME')+' — src/file.js:10 abyss')
+            return {'review.md':'PASS\nСтиль: PASS\nАмбиция: PASS\nabyss vs '+manifest['seeds'][-1],
+                    'variety.md':'PASS\nВариативность: PASS\nПисьмо: PASS\nseed1 seed2 vs seed3 seed4',
+                    'architecture.md':'\n'.join(audit)}
+
+        def ship(**overrides):
+            for name, text in (reviews() | overrides).items():
+                (d.candidate/name).write_text(text)
             d.finish('ship', 'visible change')
+
+        for name, text in reviews().items():
+            lines = text.splitlines()
+            rejected = ['', '\n'.join(lines[:-1]), text.replace('PASS','REVISE',1)]
+            if name=='architecture.md':
+                rejected.extend([text.replace('NEW','SAME',1), text.replace('corpus:', 'layout:'),
+                                 text.replace('initial', 'stale'), text.replace(lines[2], 'corpus: NEW'),
+                                 text.replace('src/file.js:10', 'unverified')])
+            else:
+                for i in (1,2):
+                    rejected.append(text.replace(lines[i], lines[i].replace('PASS','REVISE')))
+            if name=='review.md':
+                rejected.append(text.replace('abyss', 'unknown'))
+            if name=='variety.md':
+                rejected.append(text.replace('seed4', 'unrelated'))
+            for verdict in rejected:
+                with self.subTest(name=name, verdict=verdict), self.assertRaises(SystemExit):
+                    ship(**{name:verdict})
+                self.assertFalse(d.current.exists())
         ship()
         self.assertEqual(urlopen(url).read(), b'v001')
         self.assertIn(b'abyss', urlopen(url+'__history/').read())
