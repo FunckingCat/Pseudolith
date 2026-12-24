@@ -1,3 +1,4 @@
+import { tide } from './tide.js'
 import { stream } from './score.js'
 
 const tau = 2*Math.PI
@@ -135,6 +136,7 @@ export function studio(c, book) {
     const anchors = []
     c.fillStyle = paper
     c.fillRect(0,0,w,h)
+    if (book.tidal) return tide(c,book,sign,id,w,h,t)
     for (let i=n-1;i>=0;i--) {
       const a = angle + (polar ? tau*i/n : 0)
       const f = (i+.5)/n

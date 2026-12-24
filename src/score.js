@@ -60,5 +60,7 @@ export function compose(phrase) {
     const next = !i ? pages.length-1 : i === pages.length-1 ? 1 : i+1
     if ((page.links.length < 2 || r() < orbit) && !page.links.includes(next) && page.links.length < 4) page.links.push(next)
   }
-  return {version:1, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  const tidal = bend > .7 || (spread > .63 && orbit < .35)
+  const across = orbit>.58 || lean<-.11
+  return {version:2, tidal, across, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
 }

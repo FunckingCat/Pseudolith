@@ -228,11 +228,11 @@ async function exported(files, id, viewport) {
 function sheet(seed, shots) {
   const pictures = shots.map(shot => PNG.sync.read(shot))
   const { width, height } = pictures[0]
-  const result = new PNG({ width: width * 2 + pictures[4].width, height: height * 2 })
+  const result = new PNG({ width: width * 3 + pictures[6].width, height: height * 2 })
   pictures.forEach((pic, i) => {
     assert(pic.data.some((value, k) => value !== pic.data[k % 4]), `Blank frame ${i}`)
-    const x = i === 4 ? 2 * width : (i % 2) * width
-    PNG.bitblt(pic, result, 0, 0, pic.width, pic.height, x, i === 2 || i === 3 ? height : 0)
+    const x = i === 6 ? 3 * width : (i % 3) * width
+    PNG.bitblt(pic, result, 0, 0, pic.width, pic.height, x, i >= 3 && i < 6 ? height : 0)
   })
   writeFileSync(join(out, `${seed}.png`), PNG.sync.write(result, { deflateLevel: 4 }))
 }
@@ -252,17 +252,20 @@ async function sample(page, seed) {
   const scrolled = await shot()
   assert(!cover.equals(scrolled), 'No visual change on scroll')
   await link(frame).click()
-  await frame.locator('body').evaluate(() => {
-    for (const animation of document.getAnimations()) {
-      animation.pause()
-      animation.currentTime = 210
-    }
-  })
-  const transition = await shot()
+  const motion = []
+  for (const ms of [95,210,365]) {
+    await frame.locator('body').evaluate((_,time) => {
+      for (const animation of document.getAnimations()) {
+        animation.pause()
+        animation.currentTime = time
+      }
+    },ms)
+    motion.push(await shot())
+  }
   await frame.locator('body').evaluate(() => document.getAnimations().forEach(a => a.play()))
   await frame.locator('body[data-page]:not([data-page="0"]) canvas').first().waitFor()
   const inner = await shot()
-  assert(!transition.equals(scrolled) && !transition.equals(inner), 'No intermediate frame')
+  assert(!motion[0].equals(scrolled) && !motion[1].equals(motion[2]) && !motion[1].equals(inner), 'No intermediate frame')
   const id = await current(frame)
   assert.equal(await text(frame), '')
   await frame.locator('body').evaluate(() => scrollTo(0, innerHeight / 3))
@@ -271,10 +274,14 @@ async function sample(page, seed) {
   assert.equal(await current(frame), id)
   assert.equal(await scroll(), position)
   assert.equal(Buffer.compare(files['index.html'], Buffer.from(source)), 0, 'ZIP differs from preview')
+  await page.evaluate(() => history.back())
+  await frame.locator('body[data-page="0"] a').first().waitFor()
+  await page.evaluate(() => history.forward())
+  await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()
   assert.equal(await entry(page), seed)
   const phone = await exported(files, id, { width: clip.width, height: clip.height })
-  sheet(seed, [cover, scrolled, transition, inner, phone])
+  sheet(seed, [cover, scrolled, ...motion, inner, phone])
   console.log(`${seed}: preview, scroll, transition, p${id}, ZIP / + /sample/, all routes, history, keyboard, touch OK`)
 }
 

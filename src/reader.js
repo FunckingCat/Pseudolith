@@ -4,7 +4,7 @@ import { filename, stream } from './score.js'
 const canvas = document.querySelector('canvas'), nav = document.querySelector('nav')
 const ctx = canvas.getContext('2d', {alpha:false})
 const {paint} = studio(ctx,book)
-const {paper,ink,dye,orbit,bend,pen} = book
+const {paper,ink,dye,orbit,bend,pen,tidal} = book
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const preview = location.href === 'about:srcdoc'
 let id = Number(document.body.dataset.page), busy = false, pending = 0
@@ -39,6 +39,20 @@ function portal(target) {
   } else shape.rect(12,9,76,82)
   function highlight(active) {
     c.clearRect(0,0,100,100)
+    if (tidal) {
+      c.fillStyle = active ? ink : paper
+      c.beginPath()
+      c.arc(50,50,45,0,2*Math.PI)
+      c.fill()
+      c.strokeStyle = active ? paper : ink
+      c.lineWidth = 4
+      const gap = active ? 0 : 7
+      c.stroke(new Path2D(`M${24-gap} 22L${12-gap} 50L${24-gap} 78M${76+gap} 22L${88+gap} 50L${76+gap} 78`))
+      sign(target,50,46,48,active ? paper : ink)
+      c.strokeStyle = active ? paper : target ? dye : ink
+      c.stroke(new Path2D(target ? 'M38 81H62' : 'M65 72V82H34L44 72M34 82L44 92'))
+      return
+    }
     c.fillStyle = active ? paper : ink
     c.fill(shape)
     c.lineWidth = 3
@@ -128,13 +142,25 @@ async function enter(link,target) {
     c.fillRect(0,0,innerWidth,innerHeight)
     document.body.append(next)
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
-    const aperture = d => orbit>.58 ? `circle(${d}px at ${ox}px ${oy}px)`
-      : bend>.48 ? `polygon(${ox}px ${oy-d}px,${ox+d}px ${oy}px,${ox}px ${oy+d}px,${ox-d}px ${oy}px)`
-      : `inset(${oy-d*(.1+pen)}px ${innerWidth-ox-d}px ${innerHeight-oy-d*(.1+pen)}px ${ox-d}px)`
     const dx = Math.max(ox,innerWidth-ox), dy = Math.max(oy,innerHeight-oy)
-    const end = orbit>.58 ? Math.hypot(dx,dy) : bend>.48 ? dx+dy : Math.max(dx,dy/(.1+pen))
+    let aperture, end, pull
+    if (tidal) {
+      const vertical = (innerWidth<innerHeight) !== book.across
+      aperture = vertical ? d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
+        : d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
+      end = vertical ? dx : dy
+      pull = vertical ? 'scaleX(3)' : 'scaleY(3)'
+    } else if (orbit>.58) {
+      aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
+      end = Math.hypot(dx,dy)
+      pull = `rotate(${bend*160}deg) scale(4)`
+    } else {
+      aperture = bend>.48 ? d=>`polygon(${ox}px ${oy-d}px,${ox+d}px ${oy}px,${ox}px ${oy+d}px,${ox-d}px ${oy}px)`
+        : d=>`inset(${oy-d*(.1+pen)}px ${innerWidth-ox-d}px ${innerHeight-oy-d*(.1+pen)}px ${ox-d}px)`
+      end = bend>.48 ? dx+dy : Math.max(dx,dy/(.1+pen))
+      pull = `scale(${1+5*pen},${2+5*bend})`
+    }
     canvas.style.transformOrigin = `${ox}px ${oy}px`
-    const pull = orbit>.58 ? `rotate(${bend*160}deg) scale(4)` : `scale(${1+5*pen},${2+5*bend})`
     canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
     nav.animate([{opacity:1},{opacity:0}],{...timing,duration:180})
     const reveal = next.animate([{clipPath:aperture(width*.3)},{clipPath:aperture(end)}],timing)
