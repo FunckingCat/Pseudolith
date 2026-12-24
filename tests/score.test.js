@@ -49,10 +49,10 @@ test('editions vary their breadth without forcing a numbered sequence', () => {
 })
 
 test('districts keep one identity and neighbouring exhibits have distinct roles', () => {
-  const hands = new Set()
+  const directions = new Set()
   for (let i=0;i<200;i++) {
-    const {pages,hand} = compose(`city/${i}`)
-    hands.add(hand)
+    const {pages,rtl} = compose(`city/${i}`)
+    directions.add(rtl)
     for (const [id,page] of pages.entries()) {
       const roles = pages.filter(p=>p.parent===id).map(p=>p.use)
       assert(!roles.includes(page.use))
@@ -60,7 +60,7 @@ test('districts keep one identity and neighbouring exhibits have distinct roles'
       if (page.parent) assert.equal(page.district,pages[page.parent].district)
     }
   }
-  assert.equal(hands.size,4)
+  assert.equal(directions.size,2)
 })
 
 test('publications vary article lengths and use only local references', () => {

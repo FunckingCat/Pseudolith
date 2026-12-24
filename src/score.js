@@ -20,24 +20,23 @@ export function compose(phrase) {
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const paper = color(0,17+int(30),90+int(8))
-  const ink = color(145+int(80),26+int(32),7+int(9))
-  const dye = color(22+int(55),62+int(26),46+int(11))
-  const foil = color(-69-int(75),41+int(23),23+int(13))
-  const signal = color(103+int(48),68,68)
-  const haze = color(-22,38,72)
+  const night=pigments()<.36
+  const paper = color(0,10+int(15),night ? 5+int(8) : 89+int(9))
+  const ink = color(145+int(80),12+int(40),night ? 88+int(10) : 4+int(7))
+  const dye = color(22+int(55),76+int(19),night ? 62+int(13) : 32+int(17))
+  const foil = color(22+int(55),69+int(26),night ? 78+int(15) : 19+int(11))
+  const angle=r()*Math.PI*2
+  const haze = color(-22,23,night ? 27 : 71)
   const count=24+int(25)
   const {pages,vocabulary}=corpus(count,stream(key^0x75709))
-  const hand = int(4)
-  const imprint = int(12)
-  const cadence = 3+Math.floor(pigments()*6)
-  const binding = (Math.floor(pigments()*5)+imprint)%5
+  const rtl=r()<.45
+  const scale=.7+r()*.8
   for (const [id,page] of pages.entries()) {
     const seed=int(2**32), grow=stream(seed)
     page.seed=seed
     page.tilt=(r()-.5)*(.2+bend*3)
     page.axis=.26+.48*r()
-    page.branches=1+int(1+spread*5)
+    page.water=r()
     page.direction=grow()>.5 ? 1 : -1
     const family=pages[page.parent]
     page.district=page.parent ? family.district : id
@@ -48,7 +47,7 @@ export function compose(phrase) {
       article.plate=j===1 || j>1 && grow()<.39
     }
   }
-  return {version:17,signal,hand,imprint,haze,binding,cadence,vocabulary,
+  return {version:18,angle,scale,rtl,haze,vocabulary,
     pen,bend,spread,orbit,lean,paper,ink,dye,foil,pages}
 }
 

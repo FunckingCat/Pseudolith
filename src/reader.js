@@ -21,12 +21,100 @@ function show(id,position=0,next=publication(book,id)) {
   turn?.cancel()
   turn=null
   current=next
-  current.main.removeAttribute('style')
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=0
   scrollTo(0,position)
   draw()
+}
+
+// Each plume starts on a stroke of the actual title. Wet fibres spread
+// out of the stroke; the dry ones follow the writing in a single sweep.
+function transfer(title,wet,seed) {
+  const sheet=document.createElement('canvas'), c=sheet.getContext('2d')
+  const k=280/Math.max(title.width,title.height)
+  const w=sheet.width=Math.ceil(title.width*k), h=sheet.height=Math.ceil(title.height*k)
+  c.drawImage(title,0,0,w,h)
+  const pixels=c.getImageData(0,0,w,h).data
+  sheet.width=6*w; sheet.height=6*h
+  c.translate(w*2,h*2)
+  c.scale(2,2)
+  if (h>w) c.transform(0,1,1,0,0,0)
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  const size=Math.min(w,h), side=seed%2 ? 1 : -1, phase=seed%13
+  for (let i=0;i<w*h;i++) {
+    if (!pixels[i*4+3] || random()>.43) continue
+    const x=h>w ? Math.floor(i/w) : i%w, y=h>w ? i%w : Math.floor(i/w)
+    const d=random()**2
+    c.globalAlpha=.12+.4*random()
+    c.strokeStyle=random()<.17 ? book.ink : book.dye
+    c.lineWidth=.25+random()**6*1.9
+    c.beginPath()
+    c.moveTo(x,y)
+    if (wet) {
+      const push=(y-size/2)*1.9*d, drift=Math.sin(x*.087+phase)
+      for (let j=1;j<=9;j++) {
+        const v=push*j/9
+        c.lineTo(x+drift*v*.48+random()*3,y+v+random()*3)
+      }
+    } else {
+      const drag=side*d*size*2.6
+      c.quadraticCurveTo(x+drag*.65,y+drag*.3,x+drag,y+drag*(y/size-.5)*.24)
+    }
+    c.stroke()
+  }
+  return sheet
+}
+
+function openImpression(link,next,seed) {
+  const canvas=link.querySelector('canvas'),source=canvas.getBoundingClientRect()
+  const {main}=next
+  const layer=document.createElement('div')
+  layer.className='arriving'
+  layer.append(main)
+  document.body.append(layer)
+  next.paint(performance.now()/1000,0)
+  const title=main.querySelector('h1 .word'), print=main.querySelector('.print')
+  const dest=title.getBoundingClientRect(), plate=print.getBoundingClientRect()
+  const x=source.x+source.width/2,y=source.y+source.height/2
+  const upright=title.height>title.width
+  const twist=canvas.matches('.word') ? 90*(Number(canvas.height>canvas.width)-Number(upright)) : 0
+  const wet=(seed+Math.round(source.width/source.height))%2===0
+  const tilt=((seed>>>8)%31-15)*(wet ? .75 : 1.7)
+  const cx=wet ? x*.32+innerWidth*.34 : innerWidth*.5
+  const cy=wet ? y*.32+innerHeight*.34 : y*.48+innerHeight*.26
+  const zoom=Math.min(innerWidth/dest.width,innerHeight/dest.height)*(wet ? .69 : .91)
+  const move=(rect,x,y,k,angle=0)=>`translate(${x-rect.x-rect.width/2}px,${y-rect.y-rect.height/2}px) rotate(${angle}deg) scale(${k})`
+  const scale=canvas.matches('.word') ? Math.min(source.width,source.height)/Math.min(dest.width,dest.height)
+    : Math.min(source.width/dest.width,source.height/dest.height)*.67
+  const start=move(dest,x,y,scale,twist)
+  const lift=move(dest,cx,cy,zoom,tilt)
+  const slit=upright ? '.04,1.4' : '1.4,.04'
+  const opening=wet ? move(plate,cx,cy,.08) : move(plate,x,y,slit,tilt)
+  const timing={duration:600,easing:'cubic-bezier(.39,.07,.45,.95)'}
+  const stain=transfer(title,wet,seed)
+  stain.style.cssText=`position:absolute;left:${dest.x-dest.width}px;top:${dest.y-dest.height}px;width:${dest.width*3}px;height:${dest.height*3}px;opacity:0`
+  layer.prepend(stain)
+  canvas.animate([{opacity:1},{opacity:0,offset:.06},{opacity:0}],timing)
+  stain.animate([{transform:start,opacity:0},{transform:lift,opacity:.94,offset:.4},
+    {transform:move(dest,plate.x+plate.width/2,plate.y+plate.height/2,zoom*1.55,-tilt),opacity:0,offset:.88}],timing)
+  title.animate([{transform:start},{transform:lift,offset:.4},{transform:'none',offset:.94},{transform:'none'}],timing)
+  print.animate([{opacity:0},{transform:opening,opacity:0,offset:wet ? .18 : .36},
+    {transform:move(plate,cx,cy,wet ? .88 : 1.36,-tilt),opacity:.74,offset:wet ? .55 : .63},
+    {transform:'none',opacity:1}],timing)
+  for (const node of main.querySelectorAll('.front figcaption,.back,.body')) {
+    node.animate([{opacity:0},{opacity:0,offset:.61},{opacity:1}],timing)
+  }
+  for (const word of main.querySelectorAll('.intro .sentence>*')) {
+    const rect=word.getBoundingClientRect()
+    if (rect.y>innerHeight) continue
+    const delay=wet ? .49+.3*Math.hypot(rect.x-cx,rect.y-cy)/Math.hypot(innerWidth,innerHeight)
+      : .53+.17*Math.abs(rect.x-x)/innerWidth
+    const emerge=wet ? move(rect,cx,cy,.35) : move(rect,x,rect.y,.65,tilt)
+    word.animate([{opacity:0},{opacity:0,transform:emerge,offset:delay},
+      {opacity:1,transform:'none',offset:Math.min(1,delay+.27)},{opacity:1}],timing)
+  }
+  return layer.animate([{backgroundColor:'transparent'},{backgroundColor:book.paper,offset:.36}],timing)
 }
 
 async function enter(link) {
@@ -35,23 +123,7 @@ async function enter(link) {
   const next=publication(book,target)
   if (preview) history.replaceState({...history.state,position:scrollY},'')
   if (!reduced.matches) {
-    // The title of the cited work opens at the word or print being read.
-    const source=link.getBoundingClientRect()
-    const {main}=next
-    main.style.cssText='position:fixed;inset:0;pointer-events:none;background:var(--paper);z-index:2'
-    document.body.append(main)
-    next.paint(performance.now()/1000,0)
-    const edge=`inset(${Math.max(0,source.top)}px ${innerWidth-source.right}px ${Math.max(0,innerHeight-source.bottom)}px ${source.left}px)`
-    const timing={duration:600,easing:'cubic-bezier(.58,.04,.2,1)',fill:'forwards'}
-    const across=book.binding%2===0
-    const seam=across ? `inset(${Math.max(0,source.top)*.62}px 0 ${Math.max(0,innerHeight-source.bottom)*.62}px 0)`
-      : `inset(0 ${(innerWidth-source.right)*.55}px 0 ${source.left*.55}px)`
-    turn=main.animate([{clipPath:edge},{clipPath:seam,offset:.46},{clipPath:'inset(0)'}],timing)
-    const title=main.querySelector('h1 .word')
-    const dest=title.getBoundingClientRect()
-    const dx=source.x+source.width/2-dest.x-dest.width/2
-    const dy=source.y+source.height/2-dest.y-dest.height/2
-    title.animate([{transform:`translate(${dx}px,${dy}px) scale(${Math.min(1,source.height/dest.height)})`},{transform:'none'}],{...timing,fill:'none'})
+    turn=openImpression(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)

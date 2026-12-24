@@ -163,7 +163,7 @@ async function isolatedHistory(page) {
   await page.evaluate(() => history.back())
   await page.waitForTimeout(250)
   assert.equal(await current(second),'0','Old history leaked into the next work')
-  await link(second).click()
+  await second.locator('a[href="p1.html"]').first().click()
   await second.locator('body[data-page="1"]').waitFor()
   await page.evaluate(() => history.back())
   await second.locator('body[data-page="0"]').waitFor()
@@ -210,7 +210,7 @@ async function artwork(page, id) {
 
 async function routes(page, url, names, id) {
   await artwork(page, '0')
-  await link(page).press('Enter')
+  await page.locator(`a[href="p${id}.html"]`).first().press('Enter')
   await page.waitForURL(`${url}p${id}.html`)
   await artwork(page, id)
   await page.reload()
@@ -306,7 +306,7 @@ async function exported(files, id, viewport) {
           assert.equal(page.url(),url+'sample/'+dest)
           await page.goBack()
           await artwork(page,'0')
-          await link(page).tap()
+          await page.locator(`a[href="p${id}.html"]`).first().tap()
           await artwork(page,id)
           assert.equal(page.url(),`${url}sample/p${id}.html`)
           return shot
