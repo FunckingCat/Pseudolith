@@ -1,3 +1,4 @@
+import { rings } from './rings.js'
 import { tide } from './tide.js'
 import { stream } from './score.js'
 
@@ -32,13 +33,13 @@ export function studio(c, book) {
     c.globalAlpha = 1
   }
 
-  function sign(id, x,y,size, color) {
+  function sign(id, x,y,size, color, opacity=1) {
     c.save()
     c.translate(x,y)
     c.scale(size*(.55+spread*.42),size)
     c.lineJoin = smooth ? 'round' : 'bevel'
     c.lineCap = smooth ? 'round' : 'square'
-    stroke(types[id], color, nib)
+    stroke(types[id], color, nib, opacity)
     c.restore()
   }
 
@@ -136,6 +137,7 @@ export function studio(c, book) {
     const anchors = []
     c.fillStyle = paper
     c.fillRect(0,0,w,h)
+    if (book.closed) return rings(c,book,sign,id,w,h,t)
     if (book.tidal) return tide(c,book,sign,id,w,h,t)
     for (let i=n-1;i>=0;i--) {
       const a = angle + (polar ? tau*i/n : 0)

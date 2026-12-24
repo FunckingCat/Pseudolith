@@ -40,17 +40,21 @@ function portal(target) {
   function highlight(active) {
     c.clearRect(0,0,100,100)
     if (tidal) {
-      c.fillStyle = active ? ink : paper
-      c.beginPath()
-      c.arc(50,50,45,0,2*Math.PI)
-      c.fill()
-      c.strokeStyle = active ? paper : ink
+      const face = active ? paper : ink
+      const mark = active ? ink : paper
+      c.fillStyle = face
+      c.strokeStyle = mark
+      c.lineWidth = 3
+      const seal = new Path2D('M26 7H74L86 50L74 93H26L14 50Z')
+      c.fill(seal)
+      c.stroke(seal)
+      sign(target,50,35,34,mark)
+      c.lineWidth = target ? 4 : 6
+      c.stroke(new Path2D(target ? 'M37 70H65M56 61L65 70L56 79' : 'M67 59V71H33L44 60M33 71L44 82'))
+      c.strokeStyle = active ? dye : ink
       c.lineWidth = 4
-      const gap = active ? 0 : 7
-      c.stroke(new Path2D(`M${24-gap} 22L${12-gap} 50L${24-gap} 78M${76+gap} 22L${88+gap} 50L${76+gap} 78`))
-      sign(target,50,46,48,active ? paper : ink)
-      c.strokeStyle = active ? paper : target ? dye : ink
-      c.stroke(new Path2D(target ? 'M38 81H62' : 'M65 72V82H34L44 72M34 82L44 92'))
+      const gap = active ? 0 : 6
+      c.stroke(new Path2D(`M${24-gap} 12L${12-gap} 50L${24-gap} 88M${76+gap} 12L${88+gap} 50L${76+gap} 88`))
       return
     }
     c.fillStyle = active ? paper : ink
@@ -144,7 +148,11 @@ async function enter(link,target) {
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
     const dx = Math.max(ox,innerWidth-ox), dy = Math.max(oy,innerHeight-oy)
     let aperture, end, pull
-    if (tidal) {
+    if (book.closed) {
+      aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
+      end = Math.hypot(dx,dy)
+      pull = `rotate(${target ? 90 : -90}deg) scale(2)`
+    } else if (tidal) {
       const vertical = (innerWidth<innerHeight) !== book.across
       aperture = vertical ? d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
         : d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`

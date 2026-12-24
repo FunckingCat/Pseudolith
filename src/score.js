@@ -62,5 +62,7 @@ export function compose(phrase) {
   }
   const tidal = bend > .7 || (spread > .63 && orbit < .35)
   const across = orbit>.58 || lean<-.11
-  return {version:2, tidal, across, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  const joints = new Set(alphabet[0].slice(1).map(arm=>arm[0][1]))
+  const closed = tidal && joints.size === 1
+  return {version:3, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
 }
