@@ -134,6 +134,24 @@ async function random(page) {
   assert(await entry(page), 'Empty Generate did not record a seed')
 }
 
+async function isolatedHistory(page) {
+  const first = await generate(page, '6b0540c1cb3a')
+  for (let id=1; id<=6; id++) {
+    await first.locator(`a[href="p${id}.html"]`).click()
+    await first.locator(`body[data-page="${id}"]`).waitFor()
+  }
+  await button(page, 'Go Back').click()
+  const second = await generate(page, 'entropy')
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(250)
+  assert.equal(await current(second),'0','Old history leaked into the next work')
+  await link(second).click()
+  await second.locator('body[data-page="1"]').waitFor()
+  await page.evaluate(() => history.back())
+  await second.locator('body[data-page="0"]').waitFor()
+  console.log('Back after switching from a six-level route to another work OK')
+}
+
 async function replay(page) {
   const a = 'Край <b id="probe">&</b> \u{1f310}'
   const results = []
@@ -332,7 +350,10 @@ const browser = await chromium.launch({ channel: existsSync(chromium.executableP
   args: ['--autoplay-policy=user-gesture-required'] })
 try {
   await serve(join(out, 'site'), ['index.html'], async url => {
-    await Promise.all([visit(url, {}, random), visit(url, {}, replay)])
+    await Promise.all([
+      visit(url, {}, random), visit(url, {}, replay),
+      visit(url, { reducedMotion:'reduce' }, isolatedHistory)
+    ])
     console.log('Random -> Download -> Go Back -> Generate, empty Generate, Unicode/HTML A -> B -> A byte equality OK')
     for (const seed of seeds) await visit(url, {}, page => sample(page, seed))
   })

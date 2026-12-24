@@ -8,6 +8,7 @@ const {paint,sign} = studio(ctx,book)
 const {paper,ink,dye,orbit,bend,pen,tidal} = book
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const preview = location.href === 'about:srcdoc'
+const visit = preview && crypto.randomUUID()
 let id = Number(document.body.dataset.page), busy = false, pending = 0
 
 function grain() {
@@ -263,7 +264,7 @@ async function enter(link,target) {
     location.assign(link.href)
     return
   }
-  history.pushState({target},'')
+  history.pushState({visit,target},'')
   scrollTo(0,0)
   reset()
   show(target)
@@ -279,8 +280,12 @@ function redraw() {
   if (!pending) pending = requestAnimationFrame(draw)
 }
 if (preview) {
-  history.replaceState({target:id},'')
-  onpopstate = event => { reset(); show(event.state?.target ?? 0) }
+  history.replaceState({visit,target:id},'')
+  onpopstate = ({state}) => {
+    // srcdoc reuses the frame's history even after a different work is generated.
+    reset()
+    show(state?.visit===visit ? state.target : 0)
+  }
 }
 onpageshow = event => { reset(); if (event.persisted) redraw() }
 let pointer
