@@ -46,7 +46,7 @@ export function publication(book,id) {
     const x=(100-span)*grounding
     ground.style.cssText=`width:${span}vw;inset-inline-start:${x}vw;height:${64+substrate()*85}vh;top:${(substrate()-.5)*38}vh;opacity:${.09+.18*band}`
     main.append(ground)
-    plates.push({canvas:ground,subject:id,script:writing(ground.getContext('2d'),book)})
+    plates.push({canvas:ground,subject:id,script})
   }
   if (grounding>.64) main.classList.add('reverse')
 
@@ -99,7 +99,7 @@ export function publication(book,id) {
     const destination=subject===id ? articles[0].subject : subject
     caption.append(link(destination,'caption',word(destination,52,book.ink,false)),word(48+page.use,36,book.foil,false))
     figure.append(link(destination,'image',canvas),caption)
-    plates.push({canvas,subject,script:writing(canvas.getContext('2d'),book)})
+    plates.push({canvas,subject,script})
     return figure
   }
 
@@ -141,20 +141,88 @@ export function publication(book,id) {
   // transcripts or inspect a woven impression. Each has its own gesture.
   const column=stream(book.pages[0].seed^0x3157)
   const edition=column(), rank=column(), align=column(), narrow=column()
-  if (edition<.37) {
+  const measure=column()
+  if (measure<.31) main.classList.add('marginalia')
+  else if (measure>.65) main.classList.add('lacunae')
+  if (edition<.37 && book.pen<.34) {
+    // In a responsive reading, headings exchange the foreground with
+    // citations from the same speakers before the first full paragraph.
+    const voices=element('div','antiphon')
+    const refrain=element('div','replies')
+    const sources=links.slice(0,2+Math.floor(align*(links.length-1)))
+    for (const [j,source] of sources.entries()) {
+      const address=link(source,'headline',word(source,160,book.ink,false))
+      address.style.fontSize=`clamp(28px,${2+8*book.pages[source].axis}vw,138px)`
+      address.style.marginInlineStart=`${Math.round(shape()*47)}%`
+      refrain.append(address)
+      if (j%2 && sentences.length) {
+        const p=element('p')
+        p.append(sentences.shift());refrain.append(p)
+      }
+    }
+    voices.append(refrain,title)
+    lead.append(voices)
+    const after=element('p')
+    after.style.setProperty('--slot','2 / span 10')
+    after.append(...sentences)
+    if (after.childElementCount) lead.append(after)
+    main.classList.add('alternate')
+  } else if (edition<.37 && book.bend>.62) {
+    // A cited name supplies its own sample. Uncited clauses keep their
+    // prose rhythm; there is no compulsory row of one picture per link.
+    const press=element('div','margins')
+    const count=Math.floor(2*book.spread)+2
+    press.style.setProperty('--across',count)
+    let illustrated=false
+    for (const sentence of sentences) {
+      const p=element('p')
+      p.append(sentence)
+      const source=Number(sentence.querySelector('a')?.dataset.target)
+      if (links.includes(source)) {
+        const specimen=setPrint(source,'front',9+22*shape())
+        if (rank<.5) press.append(specimen,p)
+        else press.append(p,specimen)
+        illustrated=true
+      } else press.append(p)
+    }
+    if (!illustrated) press.prepend(setPrint(id,'front',19))
+    const at=Math.floor(Math.min(3,press.children.length)*align)
+    press.children[at].before(title)
+    lead.append(press)
+    main.classList.add('portfolio')
+  } else if (edition<.37) {
     // Overprint the quoted names on a moving field. The reader can lift
     // the transcription to inspect the marks below it, even by keyboard.
     const field=element('div','fabric')
     const ground=element('figure','field')
-    const canvas=element('canvas','print')
-    ground.append(canvas)
-    plates.push({canvas,subject:id,script:writing(canvas.getContext('2d'),book)})
     const transcript=element('div','transcript')
-    if (rank<.34) field.classList.add('reverse-side')
-    if (align>.54) field.classList.add('overhang')
-    if (narrow<.45) field.classList.add('full')
+    const sheets=1+Math.floor(4*book.orbit**2)
+    const lineCount=1+Math.floor(narrow*3)
+    const cut=4+Math.round(rank*5)
+    const swatches=[]
+    const across=measure>.5
+    for (let j=0;j<sheets;j++) {
+      const canvas=element('canvas','print')
+      const subject=j===0 ? id : links[(j-1)%links.length]
+      swatches.push(`${1+Math.round(9*shape()**2)}fr`)
+      ground.append(canvas)
+      plates.push({canvas,subject,script})
+    }
+    ground.style[across ? 'gridTemplateColumns' : 'gridTemplateRows']=swatches.join(' ')
+    const angle=Math.round((align-.5)*95)
+    ground.style.setProperty('--tilt',`${angle}deg`)
+    ground.style.setProperty('--border',`${Math.round(50*intrusion)}%`)
+    if (measure<.4) field.classList.add('reverse-print')
+    if (density<.45) field.classList.add('inset-print')
+    if (voice>.56) field.classList.add('negative')
+    field.style.setProperty('--extent',`${26+align*45}vw`)
+    field.style.setProperty('--axis',`${Math.round(align*51)}%`)
+    field.style.setProperty('--slope',`${Math.round((narrow-.5)*68)}deg`)
+    if (narrow<.39) field.classList.add('full')
+    if (align<.29 && !vertical) main.classList.add('verse')
+    if (rank>.46) field.classList.add('inverted')
     transcript.append(title)
-    for (const sentence of sentences.splice(0,rank>.7 ? 1 : 2)) {
+    for (const sentence of sentences.splice(0,lineCount)) {
       const p=element('p')
       p.append(sentence)
       transcript.append(p)
@@ -165,6 +233,26 @@ export function publication(book,id) {
     lift.setAttribute('aria-pressed','false')
     lift.append(word(48+page.use,56,book.ink,false))
     lift.onclick=()=>lift.setAttribute('aria-pressed',String(field.classList.toggle('lifted')))
+    // A cut is tied to each utterance. Expose the image between words,
+    // not through one recurring full-width mask.
+    for (const [j,fragment] of [...transcript.children].entries()) {
+      const n=j ? Math.min(10,4+fragment.querySelectorAll('.word').length) : cut
+      const start=1+Math.floor((13-n)*shape())
+      fragment.style.setProperty('--part',`${start} / span ${n}`)
+      fragment.style.setProperty('--rest',`${Math.round(shape()*7)}vw`)
+      fragment.style.setProperty('--phonic',`${1.1+shape()**2*1.6}em`)
+    }
+    if (rank<.5 && lineCount>1) {
+      const line=transcript.querySelector('p')
+      line.classList.add('salutation')
+      line.style.setProperty('--slot',side ? '1 / span 9' : '4 / span 9')
+      lead.append(line)
+    }
+    if (rank>.75 && !upright) {
+      title.style.setProperty('--size',`${9+4*narrow}vw`)
+      title.style.setProperty('--slot',side ? '1 / span 6' : '5 / span 8')
+      lead.append(title)
+    }
     field.style.setProperty('--angle',`${Math.round(align*340)}deg`)
     field.append(ground,transcript,lift)
     lead.append(field)
@@ -179,7 +267,8 @@ export function publication(book,id) {
     // A polyglot gloss sets a single term in the gutter. Readings are
     // grouped by how the cited author treats that term, not page order.
     const variants=element('div','variants')
-    if (align>.5) variants.classList.add('interleaved')
+    if (align>.5 && narrow>.42) variants.classList.add('interleaved')
+    if (book.pen<.4) variants.classList.add('parallel')
     variants.style.setProperty('--width',`${2+Math.floor(narrow*3)}`)
     const first=element('div','term')
     first.append(title)
@@ -198,7 +287,11 @@ export function publication(book,id) {
       if (shape()<rank*.5 && first.children.length<3 && other.children.length) first.append(p)
       else other.append(p)
     }
-    if (rank<.58) first.append(setPrint(id,'front',16+rank*31))
+    if (rank<.58) {
+      const specimen=setPrint(id,'front',16+rank*31)
+      if (align>.7) other.children[1].before(specimen)
+      else first.prepend(specimen)
+    }
     variants.append(...(side ? [first,other] : [other,first]))
     const share=Math.round(31+narrow*23)
     variants.style.setProperty('--balance',side ? `${share}fr ${100-share}fr` : `${100-share}fr ${share}fr`)
@@ -299,6 +392,7 @@ export function publication(book,id) {
   for (const {subject,paragraphs,inset,plate} of articles) {
     const entry=element('section')
     const heading=element('h2')
+    entry.style.setProperty('--rail',`${23+shape()*17}%`)
     heading.append(link(subject,'headline',word(subject,176,book.ink,hang<.25)))
     const reading=Array.from({length:paragraphs},()=>paragraph(n++,subject))
     if (marginal && reading.length>2) {
@@ -355,6 +449,12 @@ export function publication(book,id) {
         quotations.append(link(address,'headline',word(address,112,book.foil,false)))
       }
       entry.append(quotations)
+    }
+    if (main.classList.contains('alternate') && !vertical) {
+      for (const p of entry.querySelectorAll(':scope > p')) {
+        p.classList.add('speech')
+        p.style.setProperty('--response',`${shape()*30}%`)
+      }
     }
     body.append(entry)
   }

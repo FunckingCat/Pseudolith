@@ -116,7 +116,7 @@ function foundry(book) {
   const curl=r()**2*(r()<.5 ? -1 : 1), rake=r()**2*(r()<.5 ? -1 : 1)
   const taper=(r()-.5)*1.3, arch=(r()-.5)*.8
   const width=.59+r()*.65, tracking=.04+.14*r(),lock=r()
-  const height=r()**1.6*.42,baseline=r(),soft=r()<.58
+  const height=r()**1.2*.54,baseline=r(),soft=r()<.58
   const punch=stream(seed^73542),sides=punch()<.43 ? 20 : 3+floor(punch()*4),phase=punch()*3
   function warp(x,y) {
     x-=.5;y-=.5
@@ -152,6 +152,8 @@ function foundry(book) {
     return edge
   }
   const upright=r(), twist=r()*Math.PI*.74
+  const grain=stream(seed^0x29473), tooth=grain(), diagonal=grain()*.76-.38
+  const incline=grain(), z=grain()*.24
   function cast(mask) {
     const outline=boundaries(mask,X,Y).map(carve)
     // Hinges are part of the die, not a rotation of the finished page.
@@ -169,7 +171,13 @@ function foundry(book) {
     const cap=1-height*((mask%7)/6),off=baseline*(1-cap)
     const flip=abs(curl)>.42 && mask%3===0
     const strokes=outline.map(line=>line.map(([x,y])=>{
-      const u=(x-lo)/w,v=(y-top)/h
+      let u=(x-lo)/w,v=(y-top)/h
+      if (incline<.42) {
+        u=.5+(u-.5)*(.64+.36*v)+diagonal*v*(1-v)
+        v=.5+(v-.5)*(.7+.3*Math.cos((u-.5)*Math.PI))
+      } else if (incline>.7) {
+        v=.5+(v-.5)*(.75+.25*Math.sin(u*Math.PI))+z*(u-.5)
+      }
       return [flip && transpose ? 1-u : u,off+(flip && !transpose ? 1-v : v)*cap]
     }))
     return {strokes,width:max(.58,width*min(1.13,w))}
@@ -197,7 +205,7 @@ function foundry(book) {
     if(area<cols*rows*.27 || area>cols*rows*.72 || seen.has(mask)) continue
     seen.add(mask)
     const glyph=cast(mask),ink=impression(glyph.strokes)
-    const hole=bore(ink,glyph.strokes,sides,phase)
+    const hole=tooth>.45 && bore(ink,glyph.strokes,sides,phase)
     if(hole) {
       glyph.strokes.push(hole)
       const aperture=impression([hole])

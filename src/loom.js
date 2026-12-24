@@ -10,7 +10,8 @@ export function threads(book) {
   const r=stream(seed), rows=3+floor(r()*3), weave=r(), turned=r()<.5
   const pitch=.61+.57*r(), bend=(r()-.5)*.43, inset=.08+r()*.19
   const twist=(r()-.5)*4, knot=r(), braidWidth=.48+r()*.44
-  const tie=r()
+  const tie=r(), tuck=r(), threadAngle=r()*PI
+  const curved=stream(seed^513)()
   const letters=[]
   function braid(n) {
     const path=new Path2D(),strokes=[]
@@ -31,13 +32,20 @@ export function threads(book) {
         const v=weave>.76 ? Math.round(d*2)*.5 : d
         const y=level+v/courses+bend*(t-.5)+drop
         const angle=(twist<0 ? -1 : 1)*(1.78+Math.abs(twist)*.4)*(x-.5)
-        const w=(.22+.33*(a ? t : 1-t)+.025*q())/courses
+        const w=(.2+.31*(a ? t : 1-t)+.025*q())/courses*(tie<.39 && book.pen<.58 ? 1.5 : 1)
         const point=y=>{
           let u=x,v=.18+y*.64
-          if (tie<.39) {
-            const rad=.06+v*.54
-            u=.5+rad*cos(angle*1.72+phase*.84)
-            v=.5+rad*sin(angle*1.72+phase*.84)
+          if (tie<.39 && book.pen<.58) {
+            // Offset the centres as the braid turns: distinguish the start
+            // and finish of each gesture rather than stacking identical rings.
+            const rad=.064+v*.43
+            const a=angle*(.91+.59*curved)+phase*.67+threadAngle
+            const lift=(a>0 ? 1 : -1)*.07*(n%3-1)
+            u=.49+rad*cos(a)+lift+.15*(x-.5)
+            v=.5+rad*sin(a)+(n%5-2)*.058*(level-.5)+tuck*.12*cos(phase)
+            if (j%2===1 && knot>.36) [u,v]=[v,1-u]
+            if (n&2) u=u*.78+.12
+            if (n&8) v=v*.83+.16
           } else if (tie<.77) u=.5+(x-.5)*(braidWidth+.25*sin(PI*y))
           u=min(.99,max(.01,u));v=min(.99,max(.01,v))
           return turned ? [v,u] : [u,v]
@@ -57,7 +65,7 @@ export function threads(book) {
     }
     return {path,strokes,left,right,width:pitch}
   }
-  return {cut:r(),type:n=>letters[n]??=braid(n*29&63)}
+  return {cut:r(),ligature:book.pen>.6,baseline:.28+.35*book.bend,type:n=>letters[n]??=braid(n*29&63)}
 }
 
 // Use a real word as a punch card. Every pass samples a different course;

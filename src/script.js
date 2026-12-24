@@ -240,9 +240,19 @@ export function writing(c,book) {
       ctx.beginPath()
       for(let i=1;i<run.length;i++) {
         const a=run[i-1],b=run[i]
-        const [u,v]=a.letter.strokes.at(-1).at(-1),[p,q]=b.letter.strokes[0][0]
-        ctx.moveTo(a.start+u*a.letter.width,v)
-        ctx.quadraticCurveTo(b.start,tool.baseline,b.start+p*b.letter.width,q)
+        // Join only across clear space between actual contours. Never
+        // draw through a counter just to reach the next letter's origin.
+        const row=floor(tool.baseline*20)
+        for (const j of [row,row-1,row+1,row-2,row+2]) {
+          const l=a.letter.right[j], r=b.letter.left[j]
+          if (!l || r===1) continue
+          const u=a.start+l*a.letter.width, v=b.start+r*b.letter.width
+          if (v-u<.08 || v-u>.43) continue
+          const y=(j+.5)/20
+          ctx.moveTo(u-.012,y)
+          ctx.quadraticCurveTo((u+v)/2,tool.baseline,v+.012,y)
+          break
+        }
       }
       ctx.lineWidth=size>52 ? .039 : .083;ctx.strokeStyle=color;ctx.stroke();ctx.restore()
     }
