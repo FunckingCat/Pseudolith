@@ -1,3 +1,4 @@
+import { mobiles } from './mobiles.js'
 import { folds } from './folds.js'
 import { rings } from './rings.js'
 import { tide } from './tide.js'
@@ -127,7 +128,7 @@ export function studio(c, book) {
     }
   }
 
-  function paint(id,w,h,t) {
+  function paint(id,w,h,t,pointer) {
     const page = book.pages[id], r = stream(page.seed)
     const unit = Math.min(w,h)
     const polar = orbit>.69, columns = !polar && spread>.48
@@ -138,6 +139,7 @@ export function studio(c, book) {
     const anchors = []
     c.fillStyle = paper
     c.fillRect(0,0,w,h)
+    if (book.hanging) return mobiles(c,book,sign,id,w,h,t,pointer)
     if (book.closed) return rings(c,book,sign,id,w,h,t)
     if (book.folded) return folds(c,book,sign,id,w,h,t)
     if (book.tidal) return tide(c,book,sign,id,w,h,t)
@@ -170,8 +172,15 @@ export function studio(c, book) {
       else silk(glyph,r,t)
       c.restore()
       for (const line of alphabet[glyph]) {
-        const [u,v] = line.at(-1)
-        anchors.push([x+size*(u*cos(rotation)-v*sin(rotation)), y+size*(u*sin(rotation)+v*cos(rotation))])
+        const project = ([u,v]) => [x+size*(u*cos(rotation)-v*sin(rotation)), y+size*(u*sin(rotation)+v*cos(rotation))]
+        // Leave the tip along the same bent stroke that supports it.
+        const guide = f => {
+          const q = f*Math.min(2,line.length-1)
+          const k = Math.min(line.length-2,Math.floor(q))
+          const [a,b] = line.at(-1-k), [u,v] = line.at(-2-k)
+          return project([a+(u-a)*(q-k),b+(v-b)*(q-k)])
+        }
+        anchors.push([...project(line.at(-1)),{guide}])
       }
     }
     return anchors

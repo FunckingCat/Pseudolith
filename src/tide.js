@@ -115,5 +115,12 @@ export function tide(c, book, sign, id, w, h, t) {
   sign(id,0,0,size,dye)
   c.restore()
   c.restore()
-  return openings.map(([x,y])=>vertical ? [w-y,x] : [x,y])
+  return openings.map(([x],i)=>{
+    const guide = f => {
+      const u = x+f*((x<length*.5 ? .82 : .18)*length-x)
+      const v = bed(u)+(links[i]===parent ? 0 : bank*branch(u))
+      return vertical ? [w-v,u] : [u,v]
+    }
+    return [...guide(0),{guide}]
+  })
 }

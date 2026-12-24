@@ -56,7 +56,10 @@ export function folds(c,book,sign,id,w,h,t) {
     c.restore()
     for (let j=i;j<links.length;j+=joints.length) {
       const back = links[j]===parent
-      gates[j] = [x+(back ? width*.19 : pivot), y+(j===i ? axis : height*.81), joints.length>1 ? {x,y,width,height} : null]
+      const px = x+(back ? width*.19 : pivot), py = y+(j===i ? axis : height*.81)
+      const fold = {x,y,width,height}
+      const guide = f => vertical ? [px+f*(fold.x+width-px),py] : [px,py+f*(fold.y+height-py)]
+      gates[j] = [px,py,{guide,fold:joints.length>1 ? fold : null}]
     }
     if (vertical) { x+=width; w-=width }
     else { y+=height; h-=height }

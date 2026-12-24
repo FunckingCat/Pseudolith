@@ -35,8 +35,12 @@ export function rings(c,book,sign,id,w,h,t) {
     const rotation = tilt+Math.sign(arm[1][0])*Math.PI*(t-.5)*(1+orbit)
     for (let i=k;i<links.length;i+=joints.length) {
       const angle = rotation+tau*((i-k)/joints.length+.22*arm[0][1])/Math.ceil((links.length-k)/joints.length)
-      const u = radius*Math.cos(angle)*sx, v = radius*Math.sin(angle)*sy
-      gates[i] = [cx+u*Math.cos(axis)-v*Math.sin(axis),cy+u*Math.sin(axis)+v*Math.cos(axis)]
+      const guide = f => {
+        const a = angle+f*Math.PI*(links[i]===pages[id].parent ? -.72 : .72)
+        const u = radius*Math.cos(a)*sx, v = radius*Math.sin(a)*sy
+        return [cx+u*Math.cos(axis)-v*Math.sin(axis),cy+u*Math.sin(axis)+v*Math.cos(axis)]
+      }
+      gates[i] = [...guide(0),{guide}]
     }
     wheel(k ? links[k%links.length] : id, rotation, radius, reach, unit, r)
     c.restore()

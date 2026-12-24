@@ -106,14 +106,15 @@ function draw() {
   canvas.height = h*ratio
   ctx.scale(ratio,ratio)
   const t = scrollY / (document.body.offsetHeight-h)
-  const anchors = paint(id,w,h,t)
+  const anchors = paint(id,w,h,t,pointer)
   ctx.fillStyle = texture
   ctx.fillRect(0,0,w,h)
   const side = Math.min(108,Math.max(66,Math.min(w,h)*.13),w/5,h/3)
   const positions = layout(anchors,nav.children.length,w,h,side)
   for (const [j,a] of Array.from(nav.children).entries()) {
-    const [x,y,sx,sy,fold] = positions[j]
-    a.fold = fold
+    const [x,y,sx,sy,path] = positions[j]
+    a.fold = path.fold
+    a.guide = path.guide
     a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
     ctx.strokeStyle = ink
     ctx.lineWidth = 1
@@ -124,12 +125,12 @@ function draw() {
 function layout(anchors,count,w,h,side) {
   const placed = []
   for (let j=0;j<count;j++) {
-    const [sx,sy,fold] = anchors[Math.floor(j*anchors.length/count)]
+    const [sx,sy,path] = anchors[Math.floor(j*anchors.length/count)]
     let x,y
     // Snap to the closest free site if a stroke extends off paper or hits a neighbour.
     let best = Infinity
     function axis(value, limit, index) {
-      const edge = side*.55
+      const edge = side*.68
       return [value, ...placed.flatMap(p=>[p[index]-side*1.12,p[index]+side*1.12])]
         .map(pos=>Math.max(edge,Math.min(limit-edge,pos)))
     }
@@ -141,12 +142,13 @@ function layout(anchors,count,w,h,side) {
       }
     }
     if (!isFinite(best)) throw Error('No free passage')
-    placed.push([x,y,sx,sy,fold])
+    placed.push([x,y,sx,sy,path])
   }
   return placed
 }
 
 function show(target) {
+  pointer = null
   id = target
   document.body.dataset.page = id
   nav.replaceChildren(...book.pages[id].links.map(portal))
@@ -170,7 +172,13 @@ async function enter(link,target) {
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
     const dx = Math.max(ox,innerWidth-ox), dy = Math.max(oy,innerHeight-oy)
     let aperture, end, pull
-    if (link.fold) {
+    if (book.hanging) {
+      const lateral = book.lean<0
+      aperture = lateral ? d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
+        : d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
+      end = lateral ? dy : dx
+      pull = lateral ? 'skewY(14deg) scaleX(.15)' : 'skewX(14deg) scaleY(.15)'
+    } else if (link.fold) {
       const {x,y,width:w,height:h} = link.fold
       aperture = d => `inset(${y*d}px ${(innerWidth-x-w)*d}px ${(innerHeight-y-h)*d}px ${x*d}px)`
       end = 0
@@ -207,14 +215,24 @@ async function enter(link,target) {
       const [tx,ty] = layout(anchors,routes.length,innerWidth,innerHeight,width)[mate]
       nav.style.zIndex = '1'
       link.style.zIndex = '1'
-      // Pull the enlarged seal clear of the edges, even when both ends hug one bank.
-      const mx = (ox+tx+innerWidth*.5)/3, my = (oy+ty+innerHeight*.5)/3
-      const scale = Math.min(2.15,innerWidth/width*.38,innerHeight/width*.38)
-      link.animate([
-        {transform:'none'},
-        {transform:`translate(${mx-ox}px,${my-oy}px) scale(${scale})`,offset:.45},
-        {transform:`translate(${tx-ox}px,${ty-oy}px)`}
-      ],{...timing,easing:'cubic-bezier(.27,.4,.4,1)'})
+      // Follow the support until the next material overtakes the old one.
+      const frames = Array.from({length:25},(_,i)=>{
+        const t = i/24
+        const [u,v] = link.guide(t)
+        const mix = Math.max(0,(t-.32)/.68)
+        const blend = mix*mix*(3-2*mix)
+        const lift = Math.sin(Math.PI*t)
+        const scale = 1+lift*Math.min(1.1,innerWidth/width*.25,innerHeight/width*.25)
+        const margin = width*(scale*.5+.05)+lift*width*.32
+        function position(value,origin,end,limit) {
+          const delta = Math.min(1,t*6)*(value-origin)
+          const pos = (origin+delta)*(1-blend)+end*blend
+          return Math.max(margin,Math.min(limit-margin,pos))-origin
+        }
+        const x = position(u,ox,tx,innerWidth), y = position(v,oy,ty,innerHeight)
+        return {transform:`translate(${x}px,${y}px) scale(${scale})`}
+      })
+      link.animate(frames,{...timing,easing:'cubic-bezier(.27,.4,.4,1)'})
     }
     const reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
     try { await reveal.finished } catch { return } // History traversal cancelled this transition.
@@ -243,5 +261,14 @@ if (preview) {
   onpopstate = event => { reset(); show(event.state?.target ?? 0) }
 }
 onpageshow = event => { reset(); if (event.persisted) redraw() }
+let pointer
+if (book.hanging) {
+  onpointermove = event => {
+    if (busy || reduced.matches || event.pointerType!=='mouse') return
+    pointer = {x:event.clientX,y:event.clientY}
+    redraw()
+  }
+  document.onpointerleave = () => { pointer=null; redraw() }
+}
 onresize = onscroll = redraw
 show(id)
