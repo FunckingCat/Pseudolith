@@ -1,3 +1,4 @@
+import { cursive } from './quill.js'
 import { mobiles } from './mobiles.js'
 import { folds } from './folds.js'
 import { rings } from './rings.js'
@@ -45,7 +46,23 @@ export function studio(c, book) {
     c.restore()
   }
 
-  function inscription(r, count, size, color) {
+  const script = book.quill && orbit>.58
+  function inscription(r, count, size, color, phase=0) {
+    if (script) {
+      c.save()
+      const word = []
+      for (let j=0;j<count;j++) {
+        if (r()<.16 && word.length) {
+          cursive(c,book,word,size,color,phase)
+          c.translate((word.length+1)*size,0)
+          word.length = 0
+        }
+        word.push(Math.floor(r()*types.length))
+      }
+      cursive(c,book,word,size,color,phase)
+      c.restore()
+      return
+    }
     let x = 0
     for (let j=0; j<count; j++) {
       if (r()<.16) x += .8*size
@@ -180,7 +197,8 @@ export function studio(c, book) {
       if (pressure<.5) c.scale(1,pressure*2)
       if (columns) c.rotate(Math.PI/2)
       for (let j=0;j<rows;j++) {
-        inscription(r, 3+Math.floor(23*r()),typeSize,j===0 ? dye : ink)
+        const height = script && j===0 ? Math.max(19,typeSize*2.35) : typeSize
+        inscription(r, 3+Math.floor(23*r()),height,j===0 && !script ? dye : ink,t*tau*(j+1)+rotation)
         c.translate(0,typeSize*1.35)
       }
       c.restore()

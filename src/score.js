@@ -86,5 +86,6 @@ export function compose(phrase) {
   const brush = pen+.56*bend
   const hanging = !tidal && brush>=.53 && brush<.92 && bend>.42
   const printed = !tidal && brush<.53
-  return {version:7, printed, hanging, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  const quill = !printed && !hanging && !tidal
+  return {version:8, quill, printed, hanging, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
 }

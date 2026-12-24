@@ -1,9 +1,10 @@
+import { eye, ligature, slant } from './quill.js'
 import { studio } from './ink.js'
 import { filename, stream } from './score.js'
 
 const canvas = document.querySelector('canvas'), nav = document.querySelector('nav')
 const ctx = canvas.getContext('2d', {alpha:false})
-const {paint} = studio(ctx,book)
+const {paint,sign} = studio(ctx,book)
 const {paper,ink,dye,orbit,bend,pen,tidal} = book
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const preview = location.href === 'about:srcdoc'
@@ -22,19 +23,7 @@ function grain() {
 }
 const texture = grain()
 
-function portal(target) {
-  const outward = target !== book.pages[id].parent
-  const a = document.createElement('a')
-  a.href = filename(target)
-  a.setAttribute('aria-label',outward ? `Page ${target}` : target ? `Return to page ${target}` : 'Home')
-  const mark = document.createElement('canvas')
-  mark.style.position = 'absolute'
-  mark.width = mark.height = 200
-  const c = mark.getContext('2d')
-  c.scale(2,2)
-  const {sign} = studio(c,book)
-  // The cut belongs to the branch, not the current page. Only the arrow flips.
-  const child = outward ? target : id
+function seal(child) {
   const {joints} = book.pages[child]
   const tips = 3+joints.length
   const contour = new Path2D()
@@ -61,9 +50,28 @@ function portal(target) {
     for (const point of points) contour.lineTo(...point)
   }
   contour.closePath()
+  return contour
+}
+
+function portal(target) {
+  const outward = target !== book.pages[id].parent
+  const a = document.createElement('a')
+  a.href = filename(target)
+  a.setAttribute('aria-label',outward ? `Page ${target}` : target ? `Return to page ${target}` : 'Home')
+  const mark = document.createElement('canvas')
+  mark.style.position = 'absolute'
+  mark.width = mark.height = 200
+  const c = mark.getContext('2d')
+  c.scale(2,2)
+  const {sign} = studio(c,book)
+  // The cut belongs to the branch, not the current page. Only the arrow flips.
+  const child = outward ? target : id
+  a.child = child
+  const contour = book.quill ? null : seal(child)
   function highlight(active) {
     if (busy) return
     c.clearRect(0,0,100,100)
+    if (book.quill) return eye(c,book,sign,child,outward,active)
     c.lineJoin = orbit>.58 ? 'round' : 'bevel'
     const fg = active ? ink : paper, bg = active ? paper : ink
     c.fillStyle = bg
@@ -116,6 +124,10 @@ function draw() {
     a.fold = path.fold
     a.guide = path.guide
     a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
+    if (book.quill) {
+      a.guide = ligature(ctx,book,sign,path.guide,a.child,x,y,side)
+      continue
+    }
     ctx.strokeStyle = ink
     ctx.lineWidth = 1
     ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke()
@@ -204,15 +216,13 @@ async function enter(link,target) {
           : d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
         end = vertical ? dx : dy
         pull = vertical ? 'scaleX(3)' : 'scaleY(3)'
-      } else if (orbit>.58) {
-        aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
-        end = Math.hypot(dx,dy)
-        pull = `rotate(${bend*160}deg) scale(4)`
       } else {
-        aperture = bend>.48 ? d=>`polygon(${ox}px ${oy-d}px,${ox+d}px ${oy}px,${ox}px ${oy+d}px,${ox-d}px ${oy}px)`
-          : d=>`inset(${oy-d*(.1+pen)}px ${innerWidth-ox-d}px ${innerHeight-oy-d*(.1+pen)}px ${ox-d}px)`
-        end = bend>.48 ? dx+dy : Math.max(dx,dy/(.1+pen))
-        pull = `scale(${1+5*pen},${2+5*bend})`
+        // Open the two strokes of the ligature itself, rather than a circular mask.
+        const angle = slant(book,link.child)
+        const point = (x,y) => `${ox+x*Math.cos(angle)-y*Math.sin(angle)} ${oy+x*Math.sin(angle)+y*Math.cos(angle)}`
+        aperture = d => `path("M${point(-d,0)} Q${point(0,-d)} ${point(d,0)} Q${point(0,d)} ${point(-d,0)} Z")`
+        end = Math.hypot(dx,dy)*2.1
+        pull = `rotate(${angle}rad) scale(${1+bend},${1+pen})`
       }
       canvas.style.transformOrigin = `${ox}px ${oy}px`
       canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
@@ -235,7 +245,7 @@ async function enter(link,target) {
         const mix = Math.max(0,(t-.32)/.68)
         const blend = mix*mix*(3-2*mix)
         const lift = Math.sin(Math.PI*t)
-        const scale = book.hanging ? 1 : book.printed ? 1-.22*lift : 1+lift*Math.min(1.1,innerWidth/width*.25,innerHeight/width*.25)
+        const scale = book.hanging || book.quill ? 1 : book.printed ? 1-.22*lift : 1+lift*Math.min(1.1,innerWidth/width*.25,innerHeight/width*.25)
         const margin = width*(scale*.5+.05)+lift*width*.32
         function position(value,origin,end,limit) {
           const delta = Math.min(1,t*6)*(value-origin)
