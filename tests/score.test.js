@@ -46,3 +46,18 @@ test('stroke junctions can make both deep passages and broad entrances', () => {
   assert(books.some(b=>b.pages[0].links.length===4))
   assert(books.some(b=>b.pages.some(p=>p.parent>0 && !p.links.includes(0))))
 })
+
+test('districts keep one identity and neighbouring exhibits have distinct roles', () => {
+  const hands = new Set()
+  for (let i=0;i<200;i++) {
+    const {pages,hand} = compose(`city/${i}`)
+    hands.add(hand)
+    for (const [id,page] of pages.entries()) {
+      const roles = pages.filter(p=>p.parent===id).map(p=>p.use)
+      assert(!roles.includes(page.use))
+      assert.equal(roles.length,new Set(roles).size)
+      if (page.depth>1) assert.equal(page.district,pages[page.parent].district)
+    }
+  }
+  assert.equal(hands.size,4)
+})

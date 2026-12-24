@@ -91,13 +91,38 @@ export function compose(phrase) {
     const peers = pages.filter(other=>other.depth===page.depth && other!==page)
     if (peers.length) page.links.push(pages.indexOf(peers[int(peers.length)]))
   }
-  const tidal = bend > .7 || (spread > .63 && orbit < .35)
-  const across = orbit>.58 || lean<-.11
-  const closed = tidal && pages[0].joints.length === 1
-  const folded = tidal && pages[0].joints.length>=4
-  const brush = pen+.56*bend
-  const hanging = !tidal && brush>=.53 && brush<.92 && bend>.42
-  const printed = !tidal && brush<.53
-  const quill = !printed && !hanging && !tidal
-  return {version:9, levels, quill, printed, hanging, folded, tidal, across, closed, pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, alphabet, pages}
+  // The districts share a technology, not a layout. Following a branch visits
+  // the building, its contents and the records kept by the same institution.
+  const printed = pen+.56*bend<.53
+  const hand = int(4)
+  const masonry = int(4)
+  const sun = int(360)
+  const stone = (delta,saturation,light) => `hsl(${sun+delta} ${saturation}% ${light}%)`
+  const dusk = r()<.42
+  const sky = stone(0,22+int(37),dusk ? 9 : 49)
+  const haze = stone(22+int(140),58,dusk ? 57 : 82)
+  const basalt = stone(-18,24,9)
+  const fire = stone(140+int(100),85,75)
+  const paths = {
+    port: ['hall','sky','relic','record'],
+    hall: ['relic','record','sky','port'],
+    relic: ['record','hall','sky','port'],
+    sky: ['port','relic','record','hall'],
+    record: ['port','sky','hall','relic']
+  }
+  pages[0].use = printed ? 'port' : ['port','relic','sky','port','record'][pages[0].seed%5]
+  for (const [id,page] of pages.entries()) {
+    const parent = pages[page.parent]
+    page.district = page.depth<=1 ? id : parent.district
+    if (parent) {
+      const children = parent.links.filter(j=>pages[j].parent===page.parent)
+      const order = children.indexOf(id)
+      const shift = page.depth>3 ? parent.seed%4 : 0
+      page.use = paths[parent.use][(order+shift)%4]
+    }
+    page.axis = r()*.38+.31
+    page.direction = r()<.5 ? -1 : 1
+  }
+  return {version:9, levels, printed, hand, masonry, sky, haze, basalt, fire, dusk,
+    pen, bend, spread, orbit, lean, dark, paper, ink, dye, foil, pages}
 }

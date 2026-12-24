@@ -1,11 +1,10 @@
-import { eye, ligature, slant } from './quill.js'
-import { studio } from './ink.js'
+import { folio } from './folio.js'
 import { filename, stream } from './score.js'
 
 const canvas = document.querySelector('canvas'), nav = document.querySelector('nav')
 const ctx = canvas.getContext('2d', {alpha:false})
-const {paint,sign} = studio(ctx,book)
-const {paper,ink,dye,orbit,bend,pen,tidal} = book
+const {paint} = folio(ctx,book)
+const {paper,ink,dye,orbit,pen} = book
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const preview = location.href === 'about:srcdoc'
 const visit = preview && crypto.randomUUID()
@@ -36,11 +35,11 @@ function seal(child) {
     const radius = i%2 ? 34+joint.x*10 : Math.min(48,42+joint.weight*3)
     points.push([50+radius*Math.cos(angle),50+radius*Math.sin(angle)])
   }
-  if (book.folded || book.printed) {
+  if (book.hand===3) {
     // The press cuts notches in the block instead of rounding its edge.
     contour.rect(15,9,70,82)
     for (const {x,y} of joints) contour.rect(x<0 ? 6 : 84,46+y*63,10,9)
-  } else if (orbit>.58 || book.closed) {
+  } else if (orbit>.58 || book.hand===0) {
     const [x,y] = points.at(-1)
     contour.moveTo((x+points[0][0])/2,(y+points[0][1])/2)
     for (const [i,[u,v]] of points.entries()) {
@@ -54,27 +53,34 @@ function seal(child) {
   return contour
 }
 
+// A pictogram names the linked section; the arrow indicates direction.
+const signs = {
+  port:'M24 50V32H33V50M33 50V21H44V50M44 50V36H53V50M53 50V26H67V50M67 50V39H76V50M21 51H79',
+  hall:'M27 50V34L50 17L73 34V50M39 50V33H61V50M25 51H75',
+  relic:'M41 18H59L55 27Q78 35 58 51H42Q22 35 45 27ZM34 35H66',
+  sky:'M65 35A15 15 0 1 1 35 35A15 15 0 1 1 65 35M27 48Q26 42 39 36M61 29Q87 18 67 31T27 48',
+  record:'M30 20H58V51H30ZM43 20V15H70V45H58M37 30H52M37 39H48'
+}
+
 function portal(target) {
   const direction = book.pages[target].depth-book.pages[id].depth
   const outward = direction>=0
   const a = document.createElement('a')
   a.href = filename(target)
   const label = direction===0 ? 'Adjacent page' : outward ? 'Page' : 'Return to page'
-  a.setAttribute('aria-label',target ? `${label} ${target}` : 'Home')
+  const role = book.pages[target].use
+  a.setAttribute('aria-label',target ? `${label} ${target}: ${role}` : 'Home')
   const mark = document.createElement('canvas')
   mark.style.position = 'absolute'
   mark.width = mark.height = 200
   const c = mark.getContext('2d')
   c.scale(2,2)
-  const {sign} = studio(c,book)
-  // The cut belongs to the branch, not the current page. Only the arrow flips.
+  // The same pictogram and outline mark both ends of a branch.
   const child = outward ? target : id
-  a.child = child
-  const contour = book.quill ? null : seal(child)
+  const contour = seal(child)
   function highlight(active) {
     if (busy) return
     c.clearRect(0,0,100,100)
-    if (book.quill) return eye(c,book,sign,child,direction,active)
     c.lineJoin = orbit>.58 ? 'round' : 'bevel'
     const fg = active ? ink : paper, bg = active ? paper : ink
     c.fillStyle = bg
@@ -82,7 +88,8 @@ function portal(target) {
     c.lineWidth = 3
     c.strokeStyle = fg
     c.stroke(contour)
-    sign(child,50,37,34,fg)
+    c.lineWidth = 3.5
+    c.stroke(new Path2D(signs[book.pages[child].use]))
     c.lineWidth = outward ? 4 : 5
     c.strokeStyle = fg
     const arrow = direction===0 ? 'M33 67H67M40 60L33 67L40 74M60 60L67 67L60 74'
@@ -119,20 +126,15 @@ function draw() {
   canvas.height = h*ratio
   ctx.scale(ratio,ratio)
   const t = scrollY / (document.body.offsetHeight-h)
-  const anchors = paint(id,w,h,t,pointer)
+  const anchors = paint(id,w,h,t)
   ctx.fillStyle = texture
   ctx.fillRect(0,0,w,h)
-  const side = Math.min(108,Math.max(66,Math.min(w,h)*.13),w/5,h/3)
+  const side = Math.min(88,Math.max(62,Math.min(w,h)*.105),w/5,h/3)
   const positions = layout(anchors,nav.children.length,w,h,side)
   for (const [j,a] of Array.from(nav.children).entries()) {
     const [x,y,sx,sy,path] = positions[j]
-    a.fold = path.fold
     a.guide = path.guide
     a.style.cssText = `width:${side}px;height:${side}px;left:${x-side/2}px;top:${y-side/2}px`
-    if (book.quill) {
-      a.guide = ligature(ctx,book,sign,path.guide,a.child,x,y,side)
-      continue
-    }
     ctx.strokeStyle = ink
     ctx.lineWidth = 1
     ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y); ctx.stroke()
@@ -165,7 +167,6 @@ function layout(anchors,count,w,h,side) {
 }
 
 function show(target) {
-  pointer = null
   id = target
   document.body.dataset.page = id
   nav.replaceChildren(...book.pages[id].links.map(portal))
@@ -182,57 +183,24 @@ async function enter(link,target) {
     next.height = canvas.height
     const c = next.getContext('2d')
     c.scale(next.width/innerWidth,next.height/innerHeight)
-    const {paint} = studio(c,book)
+    const {paint} = folio(c,book)
     const anchors = paint(target,innerWidth,innerHeight,0)
     c.fillStyle = texture
     c.fillRect(0,0,innerWidth,innerHeight)
     document.body.append(next)
     const timing = {duration:600, easing:'cubic-bezier(.54,.12,.27,1)', fill:'forwards'}
-    const dx = Math.max(ox,innerWidth-ox), dy = Math.max(oy,innerHeight-oy)
-    let reveal
-    if (book.hanging || book.printed) {
-      const t = scrollY/(document.body.offsetHeight-innerHeight)
-      const pressure = pointer
-      reveal = next.animate([], {duration:timing.duration,fill:'forwards'})
-      const transfer = () => {
-        if (reveal.playState==='idle') return
-        const time = reveal.currentTime/timing.duration
-        paint(id,innerWidth,innerHeight,t,pressure,{time,x:ox,y:oy})
-        paint(target,innerWidth,innerHeight,0,null,{time,x:ox,y:oy,back:true})
-        c.fillStyle = texture
-        c.fillRect(0,0,innerWidth,innerHeight)
-        if (time<1) requestAnimationFrame(transfer)
-      }
-      transfer()
-    } else {
-      let aperture, end, pull
-      if (link.fold) {
-        const {x,y,width:w,height:h} = link.fold
-        aperture = d => `inset(${y*d}px ${(innerWidth-x-w)*d}px ${(innerHeight-y-h)*d}px ${x*d}px)`
-        end = 0
-        pull = w<h ? 'scaleX(.2)' : 'scaleY(.2)'
-      } else if (book.closed) {
-        aperture = d => `circle(${d}px at ${ox}px ${oy}px)`
-        end = Math.hypot(dx,dy)
-        pull = `rotate(${target === book.pages[id].parent ? -90 : 90}deg) scale(2)`
-      } else if (tidal) {
-        const vertical = (innerWidth<innerHeight) !== book.across
-        aperture = vertical ? d=>`inset(0px ${innerWidth-ox-d}px 0px ${ox-d}px)`
-          : d=>`inset(${oy-d}px 0px ${innerHeight-oy-d}px 0px)`
-        end = vertical ? dx : dy
-        pull = vertical ? 'scaleX(3)' : 'scaleY(3)'
-      } else {
-        // Open the two strokes of the ligature itself, rather than a circular mask.
-        const angle = slant(book,link.child)
-        const point = (x,y) => `${ox+x*Math.cos(angle)-y*Math.sin(angle)} ${oy+x*Math.sin(angle)+y*Math.cos(angle)}`
-        aperture = d => `path("M${point(-d,0)} Q${point(0,-d)} ${point(d,0)} Q${point(0,d)} ${point(-d,0)} Z")`
-        end = Math.hypot(dx,dy)*2.1
-        pull = `rotate(${angle}rad) scale(${1+bend},${1+pen})`
-      }
-      canvas.style.transformOrigin = `${ox}px ${oy}px`
-      canvas.animate([{transform:'none'}, {transform:pull,opacity:.12}],timing)
-      reveal = next.animate([{clipPath:aperture(link.fold ? 1 : width*.3)},{clipPath:aperture(end)}],timing)
-    }
+    const use = book.pages[target].use
+    const radius = Math.hypot(Math.max(ox,innerWidth-ox),Math.max(oy,innerHeight-oy))
+    const aperture = use==='sky' || use==='relic'
+      ? [`circle(${width*.42}px at ${ox}px ${oy}px)`,`circle(${radius}px at ${ox}px ${oy}px)`]
+      : [`inset(${oy}px ${innerWidth-ox}px ${innerHeight-oy}px ${ox}px)`, 'inset(0px 0px 0px 0px)']
+    canvas.style.transformOrigin = `${ox}px ${oy}px`
+    canvas.animate([{transform:'none'}, {transform:target===book.pages[id].parent ? 'scale(.76)' : 'scale(1.7)',opacity:.12}],timing)
+    const reveal = book.printed ? next.animate([
+      {clipPath:'inset(0 100% 0 0)',transform:'translateX(6%)'},
+      {clipPath:'inset(0 0 0 0)',transform:'translateX(3%)',offset:.65},
+      {clipPath:'inset(0 0 0 0)',transform:'translateX(0)'}
+    ],timing) : next.animate({clipPath:aperture},timing)
     const routes = book.pages[target].links
     const branch = book.pages[target].parent===id || book.pages[id].parent===target
     const mate = branch ? routes.indexOf(id) : -1
@@ -250,7 +218,7 @@ async function enter(link,target) {
         const mix = Math.max(0,(t-.32)/.68)
         const blend = mix*mix*(3-2*mix)
         const lift = Math.sin(Math.PI*t)
-        const scale = book.hanging || book.quill ? 1 : book.printed ? 1-.22*lift : 1+lift*Math.min(1.1,innerWidth/width*.25,innerHeight/width*.25)
+        const scale = 1+lift*.36
         const margin = width*(scale*.5+.05)+lift*width*.32
         function position(value,origin,end,limit) {
           const delta = Math.min(1,t*6)*(value-origin)
@@ -292,14 +260,5 @@ if (preview) {
   }
 }
 onpageshow = event => { reset(); if (event.persisted) redraw() }
-let pointer
-if (book.hanging) {
-  onpointermove = event => {
-    if (busy || reduced.matches || event.pointerType!=='mouse') return
-    pointer = {x:event.clientX,y:event.clientY}
-    redraw()
-  }
-  document.onpointerleave = () => { pointer=null; redraw() }
-}
 onresize = onscroll = redraw
 show(id)
