@@ -95,6 +95,7 @@ function develop(book,seed,w,h) {
     c.arc(x,y,size,0,tau); c.fill()
   }
   const rib=.4+1.6*r(), flush=r(), skew=(r()-.5)*.8, pores=r(), haze=r()
+  const spacing=2+floor(6*r()), cut=.09+r()*.46, fringe=r()**3
   for(const duct of ducts) {
     const n=duct.length-1, tint=r()<flush?dye:foil, slip=r()*tau
     function point(i,t) {
@@ -108,7 +109,7 @@ function develop(book,seed,w,h) {
     }
     const sheet=fibre(1)
     for(let i=n;i>=0;i--)sheet.lineTo(...point(i,-1))
-    skin.fillStyle=ink; skin.globalAlpha=.16+haze*.24; skin.fill(sheet)
+    skin.fillStyle=ink; skin.globalAlpha=.15+haze*.3; skin.fill(sheet)
     line(skin,sheet,ink,1.3,.76)
     const core=fibre(0)
     line(bone,core,ink,5*rib,.21); line(bone,core,ink,1.5*rib,.84)
@@ -116,6 +117,10 @@ function develop(book,seed,w,h) {
     // Narrow channels separate neighbouring laminae. They buckle together
     // where the outside of a turn grows faster than the inside.
     for(const side of [-1,1]) {
+      const lining=fibre(side*cut,.05)
+      for(let i=n;i>=0;i--) lining.lineTo(...point(i,0))
+      skin.fillStyle=r()<.82?ink:tint; skin.globalAlpha=.29; skin.fill(lining)
+      line(marrow,lining,tint,2,.75)
       for(let j=0;j<20;j++) {
         const f=(j+r())/20
         const path=fibre(side*f,sin(PI*f)*.08)
@@ -124,14 +129,18 @@ function develop(book,seed,w,h) {
       }
       const ribs=new Path2D(), veins=new Path2D(), tissue=new Path2D()
       for(let i=1;i<n;i++) {
-        const [x,y]=duct[i], [u,v]=point(i,side*(.91+.1*r()))
+        const [x,y]=duct[i], [u,v]=point(i,side*(.84+.16*r()+fringe*r()**5*.42))
         const j=min(n,max(0,i+floor(skew*abs(duct[i][side<0?3:4]))))
         const [a,b]=point(j,side*.54)
         ribs.moveTo(x,y); ribs.quadraticCurveTo(a,b,u,v)
-        if(i%4===0) {
+        if(i%spacing===0) {
           veins.moveTo(x,y); veins.quadraticCurveTo(a,b,u,v)
-          const [tx,ty]=point(min(n,i+3),side)
-          veins.moveTo(.25*(x+2*a+u),.25*(y+2*b+v)); veins.lineTo(tx,ty)
+          for(const d of [-1,1]) {
+            const [tx,ty]=point(min(n,max(0,i+d*spacing)),side*(.66+.36*r()))
+            const q=.25+r()*.48, k=1-q
+            veins.moveTo(k*k*x+2*k*q*a+q*q*u,k*k*y+2*k*q*b+q*q*v)
+            veins.quadraticCurveTo(.45*a+.55*u,.45*b+.55*v,tx,ty)
+          }
         }
         if(i%7===0) {
           tissue.moveTo(x,y); tissue.quadraticCurveTo(a,b,u,v)
@@ -142,16 +151,28 @@ function develop(book,seed,w,h) {
           const size=min(6,duct[i][side<0?3:4]*.1)*(.18+r()**3)
           dot(skin,px,py,size*1.27,ink,.68); dot(skin,px,py,size,paper,.82)
           dot(marrow,px,py,size,foil,.91)
+          if(size>1.3) {
+            dot(marrow,px,py,.67*size,paper,.78)
+            dot(marrow,px+size*.23,py,.31*size,ink,.96)
+          }
         }
         for(let k=0;k<6;k++) {
           const [px,py]=point(i,side*r())
           dot(skin,px,py,(.3+r())*unit/scale,r()<.43?paper:ink,r()*.72)
         }
       }
-      line(skin,ribs,ink,.7,.41); line(bone,veins,ink,.86,.75)
+      line(skin,ribs,ink,.64,.34); line(bone,veins,ink,.76,.72)
       line(marrow,tissue,ink,1.42,.84)
     }
   }
+  // Pinholes in the emulsion, not noise in the surrounding paper.
+  const grain=document.createElement('canvas')
+  grain.width=grain.height=197
+  const coat=grain.getContext('2d'), flecks=coat.createImageData(197,197)
+  for(let i=3;i<flecks.data.length;i+=4) flecks.data[i]=r()**6*148
+  coat.putImageData(flecks,0,0)
+  skin.resetTransform(); skin.globalAlpha=1; skin.globalCompositeOperation='destination-out'
+  skin.fillStyle=skin.createPattern(grain,'repeat'); skin.fillRect(0,0,w,h)
   return [skin.canvas,bone.canvas,marrow.canvas]
 }
 
@@ -163,9 +184,9 @@ export function photogram(book,subject) {
     const [skin,bone,marrow]=layers, t=time*.52+(seed%71)
     const x=(mouse[0]*.026+.003*sin(t))*w, y=(mouse[1]*.03+drift*.019+.003*cos(t))*h
     ctx.save(); ctx.clearRect(0,0,w,h)
-    ctx.globalAlpha=exposed?.17:1; ctx.drawImage(skin,-x,-y)
-    ctx.globalAlpha=exposed?.54:1; ctx.drawImage(bone,0,0)
-    ctx.globalAlpha=exposed?1:.2+.09*cos(t); ctx.drawImage(marrow,x,y)
+    ctx.globalAlpha=exposed ? .17 : 1; ctx.drawImage(skin,-x,-y)
+    ctx.globalAlpha=exposed ? .54 : 1; ctx.drawImage(bone,0,0)
+    ctx.globalAlpha=exposed ? 1 : .2+.09*cos(t); ctx.drawImage(marrow,x,y)
     const sweep=w*(.46+.47*sin(t)+mouse[0]*.66+drift*.27)
     const sheen=ctx.createLinearGradient(sweep-w*.55,0,sweep+w*.55,h*.29)
     sheen.addColorStop(0,book.dye); sheen.addColorStop(.43,book.foil)
