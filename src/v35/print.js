@@ -1,4 +1,4 @@
-import {stream} from './score.js'
+import {stream} from '../base.js'
 
 const {sin,cos,PI,abs,pow,min,max,floor}=Math
 const tau=2*PI

@@ -1,4 +1,4 @@
-import {stream} from './score.js'
+import {stream} from './base.js'
 
 // A speaker recalls an earlier meeting before turning to the other side.
 // Their opening particle follows them even when the cast changes.

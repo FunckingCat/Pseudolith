@@ -44,9 +44,13 @@ export async function diversity(page,out) {
         c.drawImage(canvas,0,0,down?size:width,down?width:size);c.restore()
         return width
       }
-      imprint(main.querySelector('h1 canvas'),10,9,83)
+      // Closed inserts and transparent underprints are not part of the reading.
+      const visible=node=>node.checkVisibility({opacityProperty:true,visibilityProperty:true})
+      const title=main.querySelector('h1 canvas.word')
+      if (!title || !visible(title)) throw Error('Missing title for lettering proof')
+      imprint(title,10,9,83)
       let x=10,y=106
-      const runs=main.querySelectorAll('p canvas.word')
+      const runs=[...main.querySelectorAll('p canvas.word')].filter(visible)
       if (!runs.length) throw Error('Missing running text for lettering proof')
       for (const word of runs) {
         const down=word.classList.contains('down')
@@ -59,9 +63,12 @@ export async function diversity(page,out) {
       const type=sample.toDataURL()
       sample.width=72;sample.height=236
       c.fillStyle='#fff';c.fillRect(0,0,72,236)
-      for(const node of main.querySelectorAll('h1,h2,.image,p')) {
+      // Cover art need not be a link. Count stacked prints by their common frame.
+      const art='.image,.lead .packet,.lead canvas:not(.word,.punch,.radical,.pulse,.image *,.packet *)'
+      for(const node of main.querySelectorAll(`h1,h2,p,${art}`)) {
+        if (!visible(node)) continue
         const r=node.getBoundingClientRect()
-        c.fillStyle=node.matches('p') ? '#aaa' : node.matches('.image') ? '#111' : '#555'
+        c.fillStyle=node.matches('p') ? '#aaa' : node.matches('h1,h2') ? '#555' : '#111'
         c.fillRect(r.x*72/innerWidth,r.y*236/main.offsetHeight,r.width*72/innerWidth,r.height*236/main.offsetHeight)
       }
       return {type,layout:sample.toDataURL()}

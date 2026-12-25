@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate'
-import { compose, filename } from './score.js'
+import { filename } from './base.js'
+import { compose } from './score.js'
 
 const form = document.querySelector('form')
 const field = document.querySelector('input')
@@ -10,7 +11,7 @@ let pages, lastSeed
 
 function documents(seed) {
   const book = compose(seed)
-  const code = `const book=${JSON.stringify(book)};${READER}`
+  const code = `const book=${JSON.stringify(book)};${PLATES[book.plate-1]}${READERS[book.version-17]}`
   const files = Object.fromEntries(book.pages.map((_, i) => [filename(i), `<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">

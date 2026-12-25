@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, filename } from '../src/score.js'
+import { filename } from '../src/base.js'
+import { compose } from '../src/v35/score.js'
 
 test('A → B → A retains strokes, routes and movement; only NFC is normalized', () => {
   const a = compose('край 🌐 ')

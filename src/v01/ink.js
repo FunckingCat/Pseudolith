@@ -1,0 +1,123 @@
+import { nibs,outline } from './nibs.js'
+import { stream } from '../base.js'
+
+const tau = 2*Math.PI
+const { sin, cos } = Math
+
+export function print(c,book,id,w,h,t) {
+  const {pen,bend,spread,orbit,ink,paper,foil,dye,alphabet} = book
+  const {stroke,inscription,types,nib} = nibs(c,book)
+
+  // Simulate a stack of relief prints, then cut the typesetting into the top plate.
+  function press(id, r, t) {
+    const path = types[id], width = nib*(1.4+r()*2.2)
+    const drift = (.035+r()*.17)*(1+2*t)
+    c.lineJoin = 'bevel'
+    c.lineCap = pen < .32 ? 'butt' : 'square'
+    c.save()
+    c.translate(drift,drift*book.lean)
+    stroke(path,dye,width)
+    c.restore()
+    const face = r()<.68 ? ink : foil
+    stroke(path,face,width)
+    c.save()
+    c.setLineDash([.0015,.004])
+    c.lineCap = 'butt'
+    stroke(path,paper,width*.88,.55)
+    c.restore()
+    stroke(path,face,width*.61)
+    for (const line of alphabet[id]) {
+      const [x,y] = line[0], [u,v] = line[1]
+      c.save()
+      c.translate(x,y)
+      c.rotate(Math.atan2(v-y,u-x))
+      const size = width*.26
+      inscription(r,Math.floor(Math.hypot(u-x,v-y)/size),size,paper)
+      c.restore()
+    }
+  }
+
+  // Parallel filaments bend at different rates; their crossings produce the dark ridges.
+  function engraving(id, r, t) {
+    const wave = .04+.12*bend, phase = r()*tau + t*4
+    const count = 54 + Math.floor(100*pen)
+    for (let i=0; i<count; i++) {
+      const f = i/count-.5
+      const lines = alphabet[id].map(line => line.map(([x,y]) => [
+        x+f*(.36+spread*.49)+wave*sin(phase+y*8+f*7),
+        y+.24*f*cos(x*9+phase)+.12*sin(5*f+y*8+t*4)
+      ]))
+      stroke(outline(lines,true),i%19===0 ? dye : ink, i%19===0 ? .004 : .0013,.8)
+    }
+  }
+
+  // Sweep a rotating nib along each quadratic stroke. The moving edge casts bands of light.
+  function silk(id, r, t) {
+    c.lineCap = 'round'
+    for (const line of alphabet[id]) {
+      const phase = r()*tau+t*3.1, turns = 2+r()*9
+      const thickness = (.07+r()*.17)*(.5+pen)
+      const grad = c.createLinearGradient(-.36,-.45,.42,.48)
+      const colors = r()<.5 ? [dye,foil,ink,dye,foil] : [foil,ink,dye,ink,foil]
+      colors.forEach((v,i)=>grad.addColorStop(i/4,v))
+      let [a,b] = line[0]
+      for (let i=1;i<line.length;i++) {
+        const [u,v] = line[i], next = line[i+1]
+        const x = next ? (next[0]+u)/2 : u, y = next ? (next[1]+v)/2 : v
+        const steps = Math.ceil(660*(Math.hypot(u-a,v-b)+Math.hypot(x-u,y-v)))
+        for (let j=0; j<steps; j++) {
+          const q = j/steps, p = 1-q
+          const s = (i-1+q)/(line.length-1), angle = phase+s*turns
+          const cx = p*p*a+2*p*q*u+q*q*x, cy = p*p*b+2*p*q*v+q*q*y
+          const dx = thickness*cos(angle), dy = thickness*sin(angle*.63+phase)
+          const path = new Path2D()
+          path.moveTo(cx-dx,cy-dy)
+          path.quadraticCurveTo(cx+.04*sin(angle),cy+.13*cos(angle),cx+dx,cy+dy)
+          stroke(path,grad,.0036,.85)
+          stroke(path,paper,.0038,.08+.87*Math.pow(.5+.5*cos(angle*2.7),2))
+          stroke(path,ink,.001,.7*Math.pow(Math.abs(sin(angle*2)),14))
+        }
+        a=x; b=y
+      }
+    }
+  }
+
+  const page = book.pages[id], r = stream(page.seed)
+  const unit = Math.min(w,h)
+  const polar = orbit>.69, columns = !polar && spread>.48
+  const n = polar ? page.branches+2 : page.branches
+  const angle = page.tilt + t*(polar ? 1.8 : book.lean)
+  const cx = w*(.32+.36*r()), cy = h*(.33+.34*r())
+  const reach = unit*(.22+.18*r())
+  c.fillStyle = paper
+  c.fillRect(0,0,w,h)
+  for (let i=n-1;i>=0;i--) {
+    const a = angle + (polar ? tau*i/n : 0)
+    const f = (i+.5)/n
+    const x = polar ? cx+cos(a)*reach : columns ? w*f : cx+w*(r()-.5)*.81*(i ? 1 : 0)
+    const y = polar ? cy+sin(a)*reach : !columns && i ? h*f : cy+h*(r()-.5)*.28
+    const scale = page.scale * (polar ? .44 : columns ? .55 : i ? .31 : .95)
+    const size = unit*scale*(1+t*(i ? .98 : -.46))
+    const glyph = i ? page.links[(i-1)%page.links.length] : id
+    const rotation = a + (polar ? Math.PI/2 : book.lean*i)
+    c.save()
+    c.translate(x,y)
+    c.rotate(rotation)
+    const rows = 1+Math.floor(r()*5)
+    const typeSize = Math.max(8,unit*(.011+r()*.026))
+    c.save()
+    c.translate(-size*.46, -size*(.35+.25*r()))
+    if (columns) c.rotate(Math.PI/2)
+    for (let j=0;j<rows;j++) {
+      inscription(r, 3+Math.floor(23*r()),typeSize,j===0 ? dye : ink)
+      c.translate(0,typeSize*1.35)
+    }
+    c.restore()
+    c.scale(size,size)
+    const brush = pen + .56*bend
+    if (brush < .53) press(glyph,r,t)
+    else if (brush < .92) engraving(glyph,r,t)
+    else silk(glyph,r,t)
+    c.restore()
+  }
+}

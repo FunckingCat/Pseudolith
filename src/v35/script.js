@@ -1,4 +1,4 @@
-import {stream} from './score.js'
+import {stream} from '../base.js'
 
 // One local unit is the height of a character. A mark may be cut out of
 // the wood, written in one movement, or built on a common hanging stroke.

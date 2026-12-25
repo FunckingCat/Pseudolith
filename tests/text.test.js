@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose } from '../src/score.js'
+import { compose } from '../src/v35/score.js'
 import { passage } from '../src/text.js'
 
 function syntax(book,words) {

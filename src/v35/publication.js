@@ -1,5 +1,5 @@
-import {stream,filename} from './score.js'
-import {passage} from './text.js'
+import {stream,filename} from '../base.js'
+import {passage} from '../text.js'
 import {writing} from './script.js'
 import {panorama} from './print.js'
 

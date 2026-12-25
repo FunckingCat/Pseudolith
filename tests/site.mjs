@@ -8,7 +8,8 @@ import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { diversity } from './diversity.mjs'
-import { compose, filename } from '../src/score.js'
+import { filename } from '../src/base.js'
+import { pairing } from '../src/score.js'
 
 const [, , out, number, ...seeds] = process.argv
 const version = `v${number}`
@@ -72,6 +73,25 @@ const preview = page => page.frameLocator('iframe')
 const link = frame => frame.locator('a[href]').first()
 const current = frame => frame.locator('body').getAttribute('data-page')
 const text = async frame => (await frame.locator('body').innerText()).replace(/\s/g, '').toLowerCase()
+
+const recipe = frame => frame.locator('body').evaluate(() => ({ version: book.version, plate: book.plate, pages: book.pages }))
+
+// The reader is chosen by the publication, not by the shell build number.
+const controls = {
+  19:'button.ensemble', 20:'input.incidence', 21:'button.reverse', 22:'button.unfold',
+  23:'button.wind', 24:'button.term', 25:'input.lens', 26:'button.signature',
+  27:'button.resolve', 28:'button.keep', 29:'button.actor'
+}
+const controlSelector = edition => edition>=30 ? 'button.probe' : controls[edition]
+const stateAttribute = edition => edition===22 || edition===24 ? 'aria-expanded' : 'aria-pressed'
+const isRange = edition => edition===20 || edition===25
+
+function readingControl(frame, edition) {
+  const selector=controlSelector(edition)
+  if (!selector) return null // 017 and 018 only have links and annotations.
+  const keys=frame.locator(selector)
+  return edition===23 || edition>=29 ? keys.last() : keys.first()
+}
 
 async function entry(page) {
   await input(page).waitFor()
@@ -143,10 +163,33 @@ async function random(page) {
   assert(await entry(page), 'Empty Generate did not record a seed')
 }
 
+// These are coverage cases, separate from the blind samples and contact sheets.
+async function collection(page) {
+  const editions=new Set(),plates=new Set()
+  for(let i=0;i<5000 && editions.size<19;i++) {
+    const seed=`sample/${i}`,{version,plate}=pairing(seed)
+    if(editions.has(version) || plate!==version%16+1)continue
+    const frame=await generate(page,seed)
+    const result=await recipe(frame)
+    assert.equal(result.version,version)
+    assert.equal(result.plate,plate)
+    editions.add(version);plates.add(plate)
+    const image=frame.locator('article.body figure a.image').first()
+    await image.scrollIntoViewIfNeeded()
+    const target=await image.getAttribute('data-target')
+    await image.press('Enter')
+    await frame.locator(`body[data-page="${target}"] main`).waitFor()
+    await button(page,'Go Back').click()
+  }
+  assert.equal(plates.size,16)
+  assert.equal(editions.size,19)
+  console.log('All 35 sources: 16 plates and 19 publications covered by 19 browser cases')
+}
+
 async function isolatedHistory(page) {
   const seed='6b0540c1cb3a'
   const first=await generate(page,seed)
-  const {pages}=compose(seed)
+  const {pages}=await recipe(first)
   const paths=[[0]]
   const visited=new Set([0])
   for (const path of paths) {
@@ -191,12 +234,13 @@ async function replay(page) {
 }
 
 async function checkTargets(frame) {
-  const usable = await frame.locator('a,button,summary').evaluateAll(nodes => {
+  const usable = await frame.locator('a,button,input,summary').evaluateAll(nodes => {
     const boxes = nodes.map(a => a.getBoundingClientRect())
     if ([...document.querySelectorAll('h2')].some(title=>title.offsetWidth<44)) return false
     const height=document.body.scrollHeight
     return height>innerHeight*2 && !document.querySelector('nav,[data-fork],[data-last-stop]') &&
-      nodes.every(a=>a.hasAttribute('aria-label') && ['relative','static'].includes(getComputedStyle(a).position)) &&
+      nodes.every(a=>a.getAttribute('aria-label')?.trim() && (['relative','static'].includes(getComputedStyle(a).position) ||
+        book.version===19 && a.matches('button.ensemble') && getComputedStyle(a).position==='absolute')) &&
       boxes.every((b,i) => b.width>=44 && b.height>=44 && b.left>=-.1 && b.top+scrollY>=-.1 &&
         b.right<=innerWidth+.1 && b.bottom+scrollY<=height+.5 && boxes.every((c,j) => i===j ||
           c.right<=b.left || c.left>=b.right || c.bottom<=b.top || c.top>=b.bottom))
@@ -207,7 +251,9 @@ async function checkTargets(frame) {
 async function artwork(page, id) {
   await page.locator(`body[data-page="${id}"] canvas`).first().waitFor()
   assert.equal(await text(page), '')
-  assert.equal(await page.locator('header, iframe, form, input,button:not(.probe)').count(), 0)
+  const selector=controlSelector(await page.evaluate(()=>book.version))
+  const forbidden=selector ? `:is(input,button):not(${selector})` : 'input,button'
+  assert.equal(await page.locator(`header, iframe, form, ${forbidden}`).count(), 0)
   assert.equal(await page.locator('a:not([href])').count(), 0)
   await link(page).waitFor()
   if (id!=='0') assert(await page.locator('a.back').evaluate(a=>{
@@ -217,7 +263,8 @@ async function artwork(page, id) {
   await checkTargets(page)
 }
 
-async function routes(page, url, names, id) {
+async function routes(page, url, names, id, { version: edition, pages }) {
+  assert.deepEqual(new Set(names),new Set(pages.map((_,i)=>filename(i))),'ZIP page list differs from preview')
   await artwork(page, '0')
   await page.locator(`a[href="p${id}.html"]`).first().press('Enter')
   await page.waitForURL(`${url}p${id}.html`)
@@ -234,13 +281,22 @@ async function routes(page, url, names, id) {
   const distance = new Map([['index.html',0]])
   for (const name of reachable) {
     await page.goto(url + name)
-    await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
+    const index=name==='index.html' ? '0' : name.slice(1,-5)
+    await artwork(page,index)
     const links = await page.locator('a').evaluateAll(nodes=>[...new Set(nodes.map(a=>a.getAttribute('href')))])
     assert(links.length>=3 && links.length<=6, `Wrong number of destinations on ${name}`)
-    await page.locator('button.probe').last().evaluate(button=>button.click())
-    await checkTargets(page)
-    const other=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))
-    assert.deepEqual(new Set(other),new Set(links),'Changing readings changed the destinations')
+    assert.deepEqual(new Set(links),new Set(pages[index].links.map(filename)),`Wrong destinations on ${name}`)
+    const control=readingControl(page,edition)
+    if (control) {
+      await control.evaluate(key=>{
+        if (key.type!=='range') return key.click()
+        key.value=key.max
+        key.dispatchEvent(new Event('input',{bubbles:true}))
+      })
+      await checkTargets(page)
+      const other=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))
+      assert.deepEqual(new Set(other),new Set(links),'Changing readings changed the destinations')
+    }
     for (const target of links) {
       assert(names.includes(target), `${name} -> ${target}`)
       if (!reachable.has(target)) distance.set(target,distance.get(name)+1)
@@ -256,7 +312,7 @@ async function routes(page, url, names, id) {
   // Check real shortest distances including shortcuts, then walk both ways.
   const deepest = names.reduce((a,b)=>distance.get(a)>distance.get(b) ? a : b)
   const depth = distance.get(deepest)
-  assert(depth>=9, `Only ${depth} steps to the farthest page`)
+  assert(depth>=9 && depth<=16, `${depth} steps to the farthest page`)
   const path = [deepest]
   while (path[0]!=='index.html') {
     const parent = graph.get(path[0])[0]
@@ -288,7 +344,45 @@ async function routes(page, url, names, id) {
   return [middle,far,bottom]
 }
 
-async function exported(files, id, viewport) {
+async function touchReading(page, edition) {
+  const control=readingControl(page,edition)
+  if (!control) return
+  if (isRange(edition)) {
+    const surface=page.locator(edition===20 ? '.engraving' : '.habitat')
+    await surface.scrollIntoViewIfNeeded()
+    const box=await surface.boundingBox()
+    const photo=()=>surface.evaluate(c=>new Promise(resolve=>requestAnimationFrame(()=>resolve(c.toDataURL()))))
+    const first=await photo()
+    await page.touchscreen.tap(box.x+box.width*(edition===20 ? .12 : .76),box.y+box.height*.5)
+    const value=Number(await control.inputValue())
+    if (edition===20) assert(Math.abs(value-120)<8)
+    else assert(Math.abs(value-76)<=2 || Math.abs(value-24)<=2)
+    assert.notEqual(await photo(),first,'The surface did not respond to touch')
+  } else if (edition<29) {
+    const state=stateAttribute(edition)
+    const initial=edition===26
+    assert.equal(await control.getAttribute(state),String(initial))
+    await control.tap()
+    assert.equal(await control.getAttribute(state),String(!initial))
+    await checkTargets(page)
+    await (edition===23 ? page.locator('button.wind').first() : control).tap()
+    assert.equal(await control.getAttribute(state),String(initial))
+  } else {
+    const probes=page.locator(controlSelector(edition))
+    assert.equal(await probes.count(),2)
+    const excerpt=()=>page.locator('.line p canvas.word').evaluateAll(words=>words.map(c=>c.toDataURL()))
+    const first=await excerpt()
+    await control.tap()
+    assert.equal(await control.getAttribute('aria-pressed'),'true')
+    assert.notDeepEqual(await excerpt(),first,'Both readings gave the same text')
+    await probes.first().tap()
+    assert.equal(await control.getAttribute('aria-pressed'),'false')
+    assert.deepEqual(await excerpt(),first,'The first reading changed')
+    await control.tap()
+  }
+}
+
+async function exported(files, id, viewport, book) {
   const dir = mkdtempSync(join(tmpdir(), 'site-'))
   try {
     for (const [name, bytes] of Object.entries(files)) writeFileSync(join(dir, name), bytes)
@@ -297,21 +391,11 @@ async function exported(files, id, viewport) {
       const phone = { viewport: { width: 360, height: viewport.height }, deviceScaleFactor: 2,
         isMobile: true, hasTouch: true, reducedMotion: 'reduce' }
       const [deep, portrait] = await Promise.all([
-        visit(url, { viewport }, page => routes(page, url, names.filter(name=>name!=='work.js'), id)),
+        visit(url, { viewport }, page => routes(page, url, names.filter(name=>name!=='work.js'), id, book)),
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
-          const probes=page.locator('button.probe')
-          assert.equal(await probes.count(),2)
-          const excerpt=()=>page.locator('.line p canvas.word').evaluateAll(words=>words.map(c=>c.toDataURL()))
-          const first=await excerpt()
-          await probes.last().tap()
-          assert.equal(await probes.last().getAttribute('aria-pressed'),'true')
-          assert.notDeepEqual(await excerpt(),first,'Both readings gave the same text')
-          await probes.first().tap()
-          assert.equal(await probes.last().getAttribute('aria-pressed'),'false')
-          assert.deepEqual(await excerpt(),first,'The first reading changed')
-          await probes.last().tap()
+          await touchReading(page,book.version)
           const crossref = page.locator('p a').first()
           const chapter = await crossref.getAttribute('href')
           await crossref.tap()
@@ -319,7 +403,7 @@ async function exported(files, id, viewport) {
           assert.equal(page.url(),url+'sample/'+chapter)
           await page.goBack()
           await artwork(page,'0')
-          assert.equal(await probes.last().getAttribute('aria-pressed'),'true','ZIP Back lost the reading')
+          if (book.version>=29) assert.equal(await readingControl(page,book.version).getAttribute('aria-pressed'),'true','ZIP Back lost the reading')
           const leaf = page.locator('article.body figure a.image').last()
           const dest = await leaf.getAttribute('href')
           await leaf.scrollIntoViewIfNeeded()
@@ -372,12 +456,25 @@ async function sample(page, seed) {
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
   await checkTargets(frame)
-  const reading=frame.locator('button.probe').last()
-  await reading.press('Enter')
-  assert.equal(await reading.getAttribute('aria-pressed'),'true')
-  assert(await reading.evaluate(node=>document.activeElement===node),'Changing reading lost keyboard focus')
-  assert.equal(await current(frame),'0','Switching readings changed the page')
-  const {pages}=compose(seed)
+  const book=await recipe(frame)
+  const {version:edition,pages}=book
+  assert(Number.isInteger(edition) && edition>=17 && edition<=35,`Unknown publication ${edition}`)
+  console.log('Publication:',edition)
+  const reading=readingControl(frame,edition)
+  const selection=()=>isRange(edition) ? reading.inputValue() : reading.getAttribute(stateAttribute(edition))
+  let expected
+  if (reading) {
+    if (isRange(edition)) {
+      expected=edition===20 ? String(Number(await reading.inputValue())+1) : '100'
+      await reading.press(edition===20 ? 'ArrowRight' : 'End')
+    } else {
+      expected=String(edition!==26)
+      await reading.press('Enter')
+    }
+    assert.equal(await selection(),expected,'Keyboard did not change the reading')
+    assert(await reading.evaluate(node=>document.activeElement===node),'Changing reading lost keyboard focus')
+    assert.equal(await current(frame),'0','Switching readings changed the page')
+  }
   const references=await frame.locator('h2 a').evaluateAll(nodes=>nodes.map(a=>Number(a.dataset.target)))
   assert.deepEqual(new Set(references),new Set(pages[0].links),'Reading lost a reference')
   const gloss=frame.locator('details').first()
@@ -440,12 +537,12 @@ async function sample(page, seed) {
   await frame.locator('body[data-page="0"] a').first().waitFor()
   assert.equal(await scroll(),before,'Back did not restore the reading position')
   if (await gloss.count()) assert(await gloss.locator('p').isVisible(),'Back lost the open annotation')
-  assert.equal(await reading.getAttribute('aria-pressed'),'true','Back lost the reading')
+  if (reading) assert.equal(await selection(),expected,'Back lost the reading')
   await page.evaluate(() => history.forward())
   await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()
   assert.equal(await entry(page), seed)
-  const extra = await exported(files, id, { width: clip.width, height: clip.height })
+  const extra = await exported(files, id, { width: clip.width, height: clip.height }, book)
   sheet(seed, [cover, scrolled, ...motion, inner, ...extra, chapter])
   console.log(`${seed}: preview, scroll, transition, p${id}, ZIP / + /sample/, all routes, history, keyboard, touch OK`)
 }
@@ -457,7 +554,8 @@ try {
   await serve(join(out, 'site'), ['index.html'], async url => {
     await Promise.all([
       visit(url, {}, random), visit(url, {}, replay),
-      visit(url, { reducedMotion:'reduce' }, isolatedHistory)
+      visit(url, { reducedMotion:'reduce' }, isolatedHistory),
+      visit(url, { reducedMotion:'reduce' }, collection)
     ])
     console.log('Random -> Download -> Go Back -> Generate, empty Generate, Unicode/HTML A -> B -> A byte equality OK')
     await visit(url, { viewport:{width:1200,height:760}, deviceScaleFactor:1/3, reducedMotion:'reduce' }, page=>diversity(page,out))
