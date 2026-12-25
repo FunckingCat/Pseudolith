@@ -350,6 +350,7 @@ function sheet(seed, shots) {
   const result = new PNG({ width: width * 3 + pictures[9].width, height: height * 3 })
   pictures.forEach((pic, i) => {
     assert(pic.data.some((value, k) => value !== pic.data[k % 4]), `Blank frame ${i}`)
+    assert(pic.data.every((v,k)=>k%4!==3 || v===255), `Transparent pixels in frame ${i}`)
     if (i===10) {
       for (let y=0;y<height/2;y++) for (let x=0;x<width/2;x++) {
         pic.data.copy(result.data,4*((y+2*height)*result.width+3*width+x),4*(2*y*width+2*x),4*(2*y*width+2*x+1))

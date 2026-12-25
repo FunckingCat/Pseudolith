@@ -84,3 +84,5 @@ summary::-webkit-details-marker{display:none}
  .index .specimen{height:38vh}
  h1{font-size:17vw}
 }
+
+@property --radius{syntax:"<length>";inherits:false;initial-value:0px}
