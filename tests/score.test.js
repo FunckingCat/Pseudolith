@@ -20,7 +20,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      // The shortest way back is computed only after matching the words.
+      // The shortest way back is computed only after collecting the sightings.
       if (id) {
         assert(links.includes(pages[id].parent))
         assert.notEqual(pages[id].parent,id)
@@ -48,26 +48,23 @@ test('editions vary their breadth without forcing a numbered sequence', () => {
   assert(books.some(b=>b.pages.some((p,i)=>p.parent===0 && !b.pages.some(q=>q.parent===i))), 'Every introductory text forces a continuation')
 })
 
-test('a dictionary entry cites all and only words with a common edge',()=>{
-  const lengths=new Set()
+test('a journal cross-references all the forms sighted at the same time',()=>{
+  const counts=new Set()
   for(let i=0;i<200;i++) {
-    const {pages,vocabulary}=compose(`edge/${i}`)
+    const {pages,vocabulary}=compose(`sight/${i}`)
     assert.equal(new Set(vocabulary.map(word=>word.join(','))).size,64)
     for (const [id,page] of pages.entries()) {
-      const name=vocabulary[id]
-      assert(page.articles.some(a=>a.roots.length===2))
-      for(const other of pages.keys()) {
+      assert(page.arrive<page.depart)
+      for (const [other,peer] of pages.entries()) {
         if(other===id) continue
-        const peer=vocabulary[other]
-        const roots=[name[0],name.at(-1)].filter(mark=>mark===peer[0] || mark===peer.at(-1))
-        assert.equal(page.links.includes(other),!!roots.length)
-        if(!roots.length)continue
-        assert.deepEqual(page.articles.find(a=>a.subject===other).roots,roots)
-        lengths.add(roots.length)
+        const duration=Math.min(page.depart,peer.depart)-Math.max(page.arrive,peer.arrive)
+        assert.equal(page.links.includes(other),duration>0)
+        if(duration>0) assert.equal(page.articles.find(a=>a.subject===other).overlap,duration)
       }
+      counts.add(page.articles.filter(a=>a.plate).length)
     }
   }
-  assert.equal(lengths.size,2)
+  assert(counts.size>=3)
 })
 
 test('publications vary article lengths and use only local references', () => {

@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],indices=[]) {
+function show(id,position=0,next=publication(book,id),notes=[],focus=0) {
   turn?.cancel()
   turn=null
   current=next
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  current.select(indices)
+  current.lens.value=focus
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,36 +33,37 @@ function show(id,position=0,next=publication(book,id),notes=[],indices=[]) {
   draw()
 }
 
-// A negative impression expands out of the selected word, then releases
-// the two edges of the entry to expose its definitions in positive ink.
-function invert(link,next,seed) {
+// A lit specimen stays sharp while successive focal planes come into view.
+function dive(link,next,seed) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const vertical=seed%2===0, axis=vertical ? 'Y' : 'X'
-  const centre=vertical ? box.top+box.height/2 : box.left+box.width/2
-  const timing={duration:600,easing:'cubic-bezier(.44,.07,.17,1)'}
-  layer.style.transformOrigin=vertical ? `50% ${centre}px` : `${centre}px 50%`
-  for(const node of next.main.querySelectorAll('.lead>*,.back')) {
-    const scale=vertical ? 'X' : 'Y'
-    node.animate([{transform:`scale${scale}(.12)`},{transform:'none',offset:.91},{transform:'none'}],timing)
-  }
-  return layer.animate([{transform:`scale${axis}(.008)`,filter:'invert(1)'},
-    {transform:`scale${axis}(.71)`,filter:'invert(1)',offset:.43},
-    {transform:'none',filter:'invert(0)',offset:.88},
-    {transform:'none',filter:'none'}],timing)
+  const x=(box.left+box.right)/2, y=(box.top+box.bottom)/2
+  const timing={duration:600,easing:'cubic-bezier(.36,.1,.24,1)'}
+  layer.style.transformOrigin=`${x}px ${y}px`
+  const target=next.main.querySelector('.habitat')
+  const portrait=target.getBoundingClientRect()
+  const dx=x-portrait.left-portrait.width/2, dy=y-portrait.top-portrait.height/2
+  target.animate([{transform:`translate(${dx}px,${dy}px) scale(.43)`},
+    {transform:`rotate(${seed%29-14}deg) scale(1.16)`,offset:.63},
+    {transform:'none'}],timing)
+  next.main.querySelector('.cover').animate([{opacity:0,filter:'blur(20px)'},
+    {opacity:1,filter:'none',offset:.91},{opacity:1,filter:'none'}],timing)
+  return layer.animate([{opacity:0,transform:'scale(2.4)'},
+    {opacity:.72,transform:'scale(1.46)',offset:.38},
+    {opacity:1,transform:'none',offset:.95},{opacity:1,transform:'none'}],timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),indices:current.readings()},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),focus:current.lens.value},'')
   if (!reduced.matches) {
-    turn=invert(link,next,book.pages[target].seed)
+    turn=dive(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -80,12 +81,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.indices)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.focus)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.readings())
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.lens.value)
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {
@@ -93,7 +94,7 @@ onpointermove=event=>{
     redraw()
   }
 }
-for(const event of ['pointerover','pointerout','focusin','focusout','change']) document.addEventListener(event,redraw)
+for(const event of ['pointerover','pointerout','focusin','focusout','input']) document.addEventListener(event,redraw)
 onpointerleave=()=>{ mouse=[0,0];redraw() }
 onresize=onscroll=redraw
 show(Number(document.body.dataset.page))

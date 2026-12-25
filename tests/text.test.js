@@ -69,19 +69,13 @@ test('editions favour different phrase lengths, word orders and refrains',()=>{
   assert(Math.min(...nounEcho)<.2 && Math.max(...nounEcho)>.8)
 })
 
-test('expandable terms give a definition in the vocabulary of this entry',()=>{
+test('the opening encounter reports which form arrived first',()=>{
   for(let i=0;i<50;i++) {
-    const book=compose(`meanings/${i}`)
+    const book=compose(`meeting/${i}`)
     for(const [id,page] of book.pages.entries()) {
-      const words=passage(book,id,0)
-      const terms=words.filter(w=>w.gloss)
-      assert(terms.length>=1)
-      for(const term of terms) {
-        assert(page.links.includes(term.id))
-        assert(term.gloss.includes(id))
-        assert(term.gloss.includes(48+book.pages[term.id].use))
-        assert(term.gloss.every(t=>t>=48 || page.links.includes(t) || t===id))
-      }
+      const peer=page.links[0]
+      const words=passage(book,id,0,peer)
+      assert.equal(words[0].id,book.pages[peer].arrive<page.arrive ? 55 : 56)
     }
   }
 })
