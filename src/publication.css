@@ -28,7 +28,7 @@ a:hover .word,summary:hover .word{filter:drop-shadow(.08em 0 var(--dye))}
 .line .copy{flex:1 1 11em;filter:brightness(0)}
 .line .episode .word{filter:brightness(0)}
 .actor{background:var(--dye);border:0;padding:0;overflow:hidden;min-height:clamp(194px,43vh,62vw);isolation:isolate}
-.actor+.actor,.reply:nth-child(5) .actor{background-color:var(--foil)}
+.actor+.actor,.tape:last-child .actor{background-color:var(--foil)}
 .actor:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(130deg,var(--paper) 0 3px,transparent 3px 14px);opacity:.28;z-index:-1}
 .actor[aria-pressed=true]:before{background:repeating-conic-gradient(from 13deg,var(--ink) 0deg 4deg,transparent 4deg 15deg);opacity:.63}
 .actor .word{position:absolute;bottom:0;inset-inline-start:0;background:var(--paper);font-size:clamp(22px,3vw,60px);padding:.13em .35em;height:1.35em}
@@ -41,11 +41,7 @@ a:hover .word,summary:hover .word{filter:drop-shadow(.08em 0 var(--dye))}
 .image{display:block;width:100%;min-height:184px;overflow:hidden;background:var(--foil)}
 .image:hover .frame{transform:scale(1.06)}
 .lead .image{height:100%}
-.vertical{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,2fr))}
-.vertical h1{grid-row:1/4;justify-self:center}
-.vertical .line,.burst .byline,.burst .line,.reverse .credits{grid-column:1/-1}
-.vertical .line{grid-column:2/-1;z-index:1}
-.vertical .image{min-height:144px}
+.burst .byline,.burst .line,.reverse .credits{grid-column:1/-1}
 .burst{position:relative;align-content:space-between;padding:1.6vw}
 .horizon{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}
 .burst .byline{flex-wrap:nowrap;gap:2vw;background:var(--paper);padding:0 1em}
@@ -53,26 +49,38 @@ a:hover .word,summary:hover .word{filter:drop-shadow(.08em 0 var(--dye))}
 .burst .actor[aria-pressed=true] .sprite{filter:drop-shadow(0 5px var(--ink))}
 .burst .line{justify-self:center;max-width:70%}
 .burst .line:after{top:-19px;rotate:180deg}
-.reel{grid-template-columns:minmax(0,3fr) minmax(0,4fr);align-content:start}
-.reel .line{z-index:1}
-.reel h1{grid-area:1/2/2/3;justify-self:end}
-.reel .image{grid-row:span 2}
-.reply{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1em;align-content:start}
-.reply .actor{min-height:32vh}
-.reply .copy{padding:1em;align-self:start}
-.reply:nth-child(5){grid-template-columns:minmax(0,3fr) minmax(0,4fr);align-items:center}
-.reel .credits{grid-column:1/-1}
+.interview{align-content:start;align-items:start;gap:4vh var(--gutter)}
+.head,.opening,.take,.tape,.roll{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;min-width:0;gap:var(--gutter)}
+.opening{grid-row:span 2;position:sticky;top:3vh}
+.opening .line{margin-block:3vh;justify-self:start}
+.opening .word.down{max-height:43vh}
+.head{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+.head h1{justify-self:end}
+.tape{grid-template-columns:repeat(var(--tracks),minmax(0,1fr))}
+.tape>*{grid-column:span var(--span)}
+.tape .actor{min-height:clamp(196px,38vh,48vw)}
+.take{gap:1em;align-items:center;align-content:center}
+.take .image{height:clamp(180px,26vh,30vw)}
+.take .episode{font-size:clamp(26px,3vw,54px);justify-self:start;color:var(--dye)}
+.take .copy{margin-bottom:1em}
+.portrait .actor{border-radius:var(--radius);background:var(--paper)}
+.portrait .actor:before{background:radial-gradient(var(--foil) 20%,var(--dye) 60%,transparent 61%);opacity:.4}
+.portrait .actor[aria-pressed=true]:before{opacity:1}
+.portrait .actor .word{inset-inline-start:42%}
+.cutups .tape:last-child{margin-top:11vh}
+.cutups .tape:last-child .actor{min-height:54vh}
+.roll{grid-column:1/-1;grid-template-columns:repeat(var(--across),minmax(0,1fr))}
+.roll figure .image{flex-basis:31vh}
+.insert{display:flow-root;min-width:0}
+.insert figure{float:inline-end;width:42%;margin-inline-start:2vw}
+.insert .copy{display:block;background:transparent}
+.insert .copy>*{display:inline-flex;vertical-align:middle;margin-inline-end:var(--gap)}
 .aside{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:3vw}
 .booth,.rushes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gutter)}
 .booth{grid-template-columns:minmax(0,1fr)}
 .booth .actor{min-height:24vh}
 .rushes .image:last-child:nth-child(odd){grid-column:1/-1}
 .asideText{align-content:center}
-.vertical .actor{border-radius:50%;background:var(--paper)}
-.vertical .actor:before{background:radial-gradient(var(--foil) 20%,var(--dye) 60%,transparent 61%);opacity:.4}
-.vertical .actor[aria-pressed=true]:before{opacity:1}
-.vertical .actor .word{inset-inline-start:42%}
-.vertical .actor:focus-visible{outline-offset:-6px}
 .reverse{grid-template-columns:repeat(3,minmax(0,1fr))}
 .reverse .image{grid-row:span 2}
 .reverse .line,.reverse h1{grid-column:span 2}
@@ -111,17 +119,17 @@ summary::-webkit-details-marker{display:none}
  .lead h1{font-size:clamp(55px,13vw,96px)}
  .lead .actor{min-height:clamp(155px,36vh,54vw)}
  .lead .actor+.actor{grid-column:auto}
- .vertical h1{grid-column:1;grid-row:1;max-width:24vw}
- .vertical h1 .word{max-height:30vh}
- .vertical .line{grid-column:2;grid-row:1}
+ .lead .head,.opening,.tape{grid-column:1/-1;grid-row:auto;position:static}
+ .opening{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+ .opening .word.down{max-height:24vh}
+ .opening .line,.head .line,.lead .head h1,.lead .opening h1{grid-column:auto}
+ .tape{grid-template-columns:minmax(0,1fr)}
+ .tape>*{grid-column:1}
+ .cutups .tape:last-child{margin-top:0}
+ .roll{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .roll figure:last-child:nth-child(odd){grid-column:1/-1}
  .burst .byline{flex-wrap:wrap}
  .burst .line{max-width:100%}
- .reel .reply{grid-column:1/-1;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center}
- .reel .reply:nth-child(5) .copy{order:-1}
- .reply .copy{padding:.2em}
- .reel .image{height:31vh}
- .lead.reel h1{grid-row:1;grid-column:2}
- .reel .line{grid-column:1}
  .aside .booth{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
  .asideText{grid-column:1/-1}
  .aside .actor{min-height:25vh}

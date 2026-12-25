@@ -376,6 +376,11 @@ async function sample(page, seed) {
   assert.equal(await speaker.getAttribute('aria-pressed'),'true')
   assert(await speaker.evaluate(node=>document.activeElement===node),'Giving the floor lost keyboard focus')
   assert.equal(await current(frame),'0','Selecting a speaker changed the page')
+  const {pages}=compose(seed)
+  for(const selector of ['.line a','h2 a']) {
+    const recalled=Number(await frame.locator(selector).first().getAttribute('data-target'))
+    assert(pages[recalled].cast.includes(pages[0].cast[1]),'Speaker recalled a meeting they missed')
+  }
   const gloss=frame.locator('details').first()
   if (await gloss.count()) {
     await gloss.locator('summary').click()

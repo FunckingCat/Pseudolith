@@ -83,28 +83,44 @@ export function publication(book,id) {
   const credits=el('div','credits')
   for(const a of page.articles) credits.append(link(a.subject,'episode',word(a.subject,112)))
   const lead=el('article','lead')
-  const cutaway=()=>shot(page.links[0],true)
-  const landscape=angle>=.22 && angle<.44 ? el('canvas','horizon') : null
-  if(angle<.22) {
-    lead.classList.add('vertical')
-    lead.append(title,line,...actors,credits,cutaway())
-  } else if(angle<.44) {
+  const landscape=angle>=.22 && angle<.36 && page.articles.some(a=>a.shared.length===1) ? el('canvas','horizon') : null
+  if(landscape) {
     lead.classList.add('burst')
     lead.append(landscape,el('div','byline',title,credits),...actors,line)
-  } else if(angle<.68) {
-    lead.classList.add('reel')
-    const replies=page.cast.map((speaker,i)=>{
-      const target=page.articles.find(a=>a.shared.includes(speaker)).subject
-      return el('div','reply',actors[i],note(target,2,false,speaker))
-    })
-    lead.append(line,replies[0],title,cutaway(),replies[1],credits)
-  } else if(angle<.85) {
+  } else if(angle>=.68 && angle<.85) {
     lead.classList.add('aside')
     const frames=el('div','rushes',...page.links.map(subject=>shot(subject,true)))
     lead.append(el('div','booth',title,...actors),el('div','asideText',line,frames,credits))
-  } else {
+  } else if(angle>=.85) {
     lead.classList.add('reverse')
-    lead.append(cutaway(),line,title,...actors,credits)
+    lead.append(shot(page.links[0],true),line,title,...actors,credits)
+  } else {
+    // Each delegate brings their own material. Joint scenes interrupt the
+    // interview; solitary visits can be recounted or shown in close-up.
+    const takes=page.cast.map(()=>[])
+    for(const {subject,shared,paragraphs} of page.articles) {
+      const side=shared.length===2 ? Number(takes[0].length>takes[1].length) : page.cast.indexOf(shared[0])
+      const witness=page.cast[side]
+      const clip=el('div','take')
+      if(shared.length===2 || local()<book.spread) clip.append(shot(subject,shared.length===1))
+      else clip.append(link(subject,'episode',word(subject,112)))
+      if(shared.length===1 || local()<.4)clip.append(note(subject,paragraphs-1,false,witness))
+      takes[side].push(clip)
+    }
+    const portrait=angle<.22, columns=book.spread<.4 ? 1 : book.spread<.74 ? 2 : 3
+    lead.classList.add('interview',portrait ? 'portrait' : 'cutups')
+    lead.style.setProperty('--tracks',columns)
+    lead.append(portrait ? el('div','opening',title,line) : el('div','head',line,title))
+    for(const [side,tape] of takes.entries()) {
+      const part=el('div','tape')
+      tape.splice(side ? Math.floor(local()*(tape.length+1)) : 0,0,actors[side])
+      for(const take of tape) {
+        const span=take===actors[side] ? columns : 1+Math.floor(local()*columns)
+        take.style.setProperty('--span',span)
+        part.append(take)
+      }
+      lead.append(part)
+    }
   }
   main.append(lead)
 
@@ -160,6 +176,26 @@ export function publication(book,id) {
   main.append(body)
 
   const order=Array.from(body.children)
+  const montage=stream(page.seed^0xb52)()
+  const roll=el('div','roll')
+  if(montage<.34) {
+    // Recall a succession of images without interruption, then read the
+    // testimony. Place the reel at the end for a retrospective edition.
+    const figures=body.querySelectorAll('figure')
+    if(figures.length>1) {
+      roll.style.setProperty('--across',Math.min(figures.length,2+Math.floor(framing*3)))
+      roll.append(...figures)
+    }
+  } else if(montage>.63) {
+    for(const section of strips) {
+      const p=section.querySelector('p')
+      const figure=section.querySelector('figure')
+      if(!figure)continue
+      const insert=el('div','insert',figure,p)
+      section.className='interjection'
+      section.querySelector('h2').after(insert)
+    }
+  }
   function select(side) {
     const speaker=page.cast[side]
     if(Number(main.dataset.side)===side)return
@@ -169,6 +205,10 @@ export function publication(book,id) {
     else {
       const witnessed=node=>book.pages[node.dataset.subject].cast.includes(speaker)
       body.append(...order.slice().sort((a,b)=>witnessed(b)-witnessed(a)))
+    }
+    if(roll.childElementCount) {
+      if(book.spread<.5)body.prepend(roll)
+      else body.append(roll)
     }
     actors.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===side)))
     const opening=note(undefined,1,false,speaker,0)
