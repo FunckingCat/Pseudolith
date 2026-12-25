@@ -73,24 +73,63 @@ export function publication(book,id) {
   const lead=element('article','lead')
   const surface=element('div','lens')
   lead.style.setProperty('--rest',`${Math.round(21+39*book.orbit)}svh`)
-  if (vertical) {
+  // The channels of a broadcast share their spectrum, but not a single
+  // sequence of panels. Each quotation can also be read as a whole voice.
+  const channels=stream(book.pages[0].seed^0x177bb7)
+  const bandwidth=channels(), timing=channels(), accent=channels(), pressure=channels()
+  const divided=bandwidth<.32, chorus=timing>.68, narrow=accent<.38
+  if (divided) main.classList.add('duplex')
+  if (chorus) main.classList.add('chorus')
+  if (narrow) main.classList.add('parallel')
+  const channelsWide=2+Math.floor(pressure*3)
+  main.style.setProperty('--streams',channelsWide)
+  main.style.setProperty('--band',`${Math.round(30+27*timing)}%`)
+  main.style.setProperty('--fall',`${Math.round(8+book.tilt*40)}vh`)
+  main.style.setProperty('--lean',`${page.direction*Math.round(3+8*accent)}deg`)
+  main.style.setProperty('--voice',`${Math.round(18+pressure*12)}px`)
+  function utterance(target) {
+    const answer=link(target,'call',word(target,128,book.ink))
+    const pressure=book.pages[target].water
+    answer.style.fontSize=`clamp(20px,${1.4+5.4*pressure**2}vw,92px)`
+    return answer
+  }
+  if (divided) {
+    // A listener can isolate an incoming field by holding the pointer
+    // over a transmission or tabbing through its accompanying fragments.
+    const slab=element('div','chamber',head,intro)
+    const replies=element('div','voices')
+    const take=Math.min(2+Math.floor(pulse*5),page.links.length)
+    for (const target of page.links.slice(0,take)) {
+      const answer=element('div','pairing',utterance(target))
+      if (book.pages[target].axis>accent) answer.append(message(target,1))
+      replies.append(answer)
+    }
+    lead.append(...(reverse ? [replies,slab] : [slab,replies]))
+  } else if (chorus) {
+    const reply=element('div','relay')
+    for (const target of page.links) {
+      const a=utterance(target)
+      a.style.setProperty('--bias',`${Math.round(3+local()*37)}%`)
+      reply.append(a)
+    }
+    lead.append(...(reverse ? [intro,reply,head] : [reply,head,intro]))
+  } else if (narrow) {
+    // Read a parallel translation in the margin without breaking the
+    // flow of the original. The columns vary with the text, not the clock.
+    const parallel=element('div','voices',intro)
+    for (const source of page.links.slice(0,channelsWide-1)) {
+      parallel.append(element('div','pairing',utterance(source),message(source,1)))
+    }
+    lead.append(...(side==='start' ? [head,parallel] : [parallel,head]))
+  } else if (vertical) {
     lead.classList.add('upright')
     lead.append(head,call,surface,intro)
-  } else if (pulse<.31) {
+  } else if (pulse<.48) {
     lead.classList.add('signal')
     lead.append(intro,surface,head,call)
-  } else if (pulse<.66) {
+  } else {
     lead.classList.add('drift')
     lead.append(call,head,surface,intro)
-  } else {
-    lead.classList.add('echo')
-    const answers=element('div','answers')
-    for (const target of page.links) {
-      const a=link(target,'call',word(target,92,book.ink))
-      a.style.fontSize=`${.56+local()*.91}em`
-      answers.append(a)
-    }
-    lead.append(head,answers,surface,intro)
   }
   if (reverse) main.classList.add('reverse')
   main.append(lead)
@@ -101,12 +140,15 @@ export function publication(book,id) {
     const {subject}=article, target=book.pages[subject]
     const heading=element('h2','',link(subject,'headline',word(subject,188,book.ink)))
     const region=element('section','record',heading)
-    if (j%2===0 && book.scale>1) region.classList.add('rise')
+    if (divided) region.classList.add('split')
+    else if (narrow) region.classList.add('channels')
+    else if (chorus) region.classList.add('call-response')
+    else if (j%2===0 && book.scale>1) region.classList.add('rise')
     const share=target.axis*.54+.24
     region.style.setProperty('--width',`${Math.round(share*100)}%`)
     region.style.setProperty('--rail',`${Math.round((1-share)*(target.direction>0 ? .9 : .1)*100)}%`)
     region.style.setProperty('--rise',`${Math.round(10+local()*26)}vh`)
-    if (flat || continuous && j%2) region.classList.add('broad')
+    if (!divided && !narrow && !chorus && (flat || continuous && j%2)) region.classList.add('broad')
     const contents=element('div','reading')
     for (let k=0;k<article.paragraphs;k++) contents.append(message(subject))
     if (annotations && article.paragraphs>=3) {
@@ -127,7 +169,11 @@ export function publication(book,id) {
       lens.style.setProperty('--cut',`${Math.floor(4+local()*24)}%`)
       lens.style.setProperty('--slit',`${Math.round(target.water*35)}%`)
       if (target.direction<0) lens.classList.add('reverse-cut')
-      if (article.inset) heading.after(lens)
+      if (divided) {
+        const field=element('div','transmission',heading,lens)
+        region.prepend(field)
+      } else if (narrow || chorus) contents.children[Math.floor(local()*article.paragraphs)].after(lens)
+      else if (article.inset) heading.after(lens)
       else region.append(lens)
     }
     regions.push({region,subject})
@@ -190,7 +236,9 @@ export function publication(book,id) {
     }
     const key=`${level}:${base}:${extent}:${w}:${h}:${s}`
     if (time || still!==key) {
-      draw(target,planes[level%2],Math.max(0,Math.min(1,base/extent)),1)
+      const progress=Math.max(0,Math.min(1,base/extent))
+      const distance=chorus ? progress**2 : narrow ? Math.sqrt(progress) : progress
+      draw(target,planes[level%2],distance,1)
       if (blend) draw(next,planes[(level+1)%2],0,blend)
       still=time ? null : key
     }

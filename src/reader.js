@@ -63,7 +63,7 @@ function enterField(link,next,seed) {
   title.animate([{transform:`translate(${dx}px,${dy}px) scale(.15)`,opacity:0},
     {transform:`translate(${dx*.4}px,${dy*.4}px) scale(.69)`,opacity:.9,offset:.49},
     {transform:'none',opacity:1,offset:.94},{transform:'none'}],{...timing,fill:'none'})
-  next.main.querySelectorAll('.lead p,.lead>.call,.answers,.body,.back').forEach(node=>{
+  next.main.querySelectorAll('.lead p,.lead .call,.body,.back').forEach(node=>{
     node.animate([{opacity:0,transform:`translateY(${dir*25}px)`},{opacity:0,offset:.42},
       {opacity:1,transform:'none'}],{...timing,fill:'none'})
   })
