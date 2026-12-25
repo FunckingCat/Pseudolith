@@ -33,8 +33,7 @@ function show(id,position=0,next=publication(book,id),notes=[],side=0) {
   draw()
 }
 
-// A clicked frame fills the sheet. The two actors enter from opposite
-// edges, like successive cels sliding beneath a single aperture.
+// Develop the negative outwards from the selected impression.
 function cut(link,next) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
@@ -42,18 +41,12 @@ function cut(link,next) {
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const timing={duration:600,easing:'cubic-bezier(.51,.06,.15,1)'}
-  const x=box.left+box.width*.5,y=box.top+box.height*.5
-  const origin=`${x}px ${y}px`
-  for(const [i,key] of next.main.querySelectorAll('.actor').entries()) {
-    const sign=(i===0)!==book.rtl ? -1 : 1
-    key.animate([{translate:`${sign*115}% 0`},{translate:`${-sign*7}% 0`,offset:.65},{translate:'0 0'}],timing)
-  }
+  const center=`${box.left+box.width/2}px ${box.top+box.height/2}px`
   return layer.animate([
-    {transformOrigin:origin,transform:'scale(.06)',outline:'45px solid var(--ink)'},
-    {transformOrigin:origin,transform:'scale(.8)',outline:'6px solid var(--ink)',offset:.52},
-    {transformOrigin:origin,transform:'scale(1)',outline:'0 solid var(--ink)'}
-  ],timing)
+    {clipPath:`circle(0 at ${center})`,filter:'invert(1)'},
+    {clipPath:`circle(48vmax at ${center})`,filter:'invert(1)',offset:.43},
+    {clipPath:`circle(145vmax at ${center})`,filter:'invert(0)'}
+  ],{duration:600,easing:'ease-in-out'})
 }
 
 async function enter(link) {

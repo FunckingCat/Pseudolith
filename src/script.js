@@ -4,7 +4,8 @@ import {reed} from './reed.js'
 
 export function writing(c,book) {
   const r=stream(book.pages[0].seed^0x299e)
-  const stamp=r()<.61 ? cell(book) : reed(book)
+  const hand=r()
+  const stamp=hand<.29 ? cell(book) : hand<.57 ? reed(book) : filament(r)
   const breadth=.72+.27*r(), stack=r(), spacing=.03+.14*r(), rise=r()-.5
   function sign(id,x,y,size,color,opacity=1,ctx=c) {
     ctx.save();ctx.globalAlpha*=opacity
@@ -40,4 +41,26 @@ export function writing(c,book) {
     return h*span
   }
   return {sign,word}
+}
+
+// A continuous duct. A closed valve bends the pen back through the
+// previous junction; an open one leaves a tapering crescent.
+function filament(r) {
+  const twist=r()*Math.PI, pitch=.16+.18*r(), offset=Math.floor(r()*64)
+  const poles=Array.from({length:7},(_,i)=>[(i-3)*.127,(i%2 ? 1 : -1)*pitch*(.6+.4*r())])
+  const marks=Array.from({length:64},(_,i)=>{
+    const path=new Path2D(), code=(i*17+offset)%64
+    path.moveTo(...poles[0])
+    for(let k=0;k<6;k++) {
+      const [x,y]=poles[k], [u,v]=poles[k+1]
+      if(code>>k&1) path.bezierCurveTo(x+.34,y*1.6,u-.34,v*1.6,u,v)
+      else path.quadraticCurveTo(x,(y+v)*.5,u,v)
+    }
+    return path
+  })
+  return (ctx,id,x,y,size,color)=>{
+    ctx.save();ctx.translate(x,y);ctx.scale(size*.86,size*.86);ctx.rotate(twist)
+    ctx.lineWidth=.065;ctx.strokeStyle=color;ctx.lineCap=ctx.lineJoin='round'
+    ctx.stroke(marks[id]);ctx.restore()
+  }
 }

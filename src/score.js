@@ -16,11 +16,11 @@ export function compose(phrase) {
   const r = stream(key)
   const int = n => Math.floor(r()*n)
   const pen = r(), bend = r(), spread = r(), orbit = r()
-  const hue = int(360), warm = r() < .5 ? -1 : 1
+  const hue = 165+int(113), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const paper=color(0,25+int(35),6+int(9)), ink=color(165,65,95)
-  const dye=color(15+int(80),94,58+int(17))
+  const paper=color(0,63+int(30),10+int(12)), ink=color(165,65,95)
+  const dye=color(15+int(55),88,73+int(11))
   const foil=color(-60-int(137),84,49+int(17))
   const count=24+int(25)
   const {pages,vocabulary}=congress(count,stream(key^0x29da))
@@ -34,7 +34,7 @@ export function compose(phrase) {
       entry.plate=entry.shared.length===1 || grow()<.56 || entry.subject===page.links[0]
     }
   }
-  return {version:29,rtl,stock,tone,vocabulary,
+  return {version:30,rtl,stock,tone,vocabulary,
     pen,bend,spread,orbit,paper,ink,dye,foil,pages}
 }
 
