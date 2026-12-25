@@ -69,13 +69,13 @@ test('editions favour different phrase lengths, word orders and refrains',()=>{
   assert(Math.min(...nounEcho)<.2 && Math.max(...nounEcho)>.8)
 })
 
-test('the opening encounter reports which form arrived first',()=>{
+test('the salutation distinguishes a source from a response',()=>{
   for(let i=0;i<50;i++) {
-    const book=compose(`meeting/${i}`)
+    const book=compose(`quote/${i}`)
     for(const [id,page] of book.pages.entries()) {
       const peer=page.links[0]
       const words=passage(book,id,0,peer)
-      assert.equal(words[0].id,book.pages[peer].arrive<page.arrive ? 55 : 56)
+      assert.equal(words[0].id,page.copies.includes(peer) ? 55 : 56)
     }
   }
 })

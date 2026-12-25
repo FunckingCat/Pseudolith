@@ -191,7 +191,7 @@ async function replay(page) {
 }
 
 async function checkTargets(frame) {
-  const usable = await frame.locator('a,input,summary').evaluateAll(nodes => {
+  const usable = await frame.locator('a,button,summary').evaluateAll(nodes => {
     const boxes = nodes.map(a => a.getBoundingClientRect())
     if ([...document.querySelectorAll('h2')].some(title=>title.offsetWidth<44)) return false
     const height=document.body.scrollHeight
@@ -207,13 +207,13 @@ async function checkTargets(frame) {
 async function artwork(page, id) {
   await page.locator(`body[data-page="${id}"] canvas`).first().waitFor()
   assert.equal(await text(page), '')
-  assert.equal(await page.locator('header, iframe, form, button,input:not(.lens)').count(), 0)
+  assert.equal(await page.locator('header, iframe, form, input,button:not(.signature)').count(), 0)
   assert.equal(await page.locator('a:not([href])').count(), 0)
   await link(page).waitFor()
   if (id!=='0') assert(await page.locator('a.back').evaluate(a=>{
     const r=a.getBoundingClientRect()
     return r.bottom<=0 || a.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
-  }),'The habitat blocked the return link')
+  }),'The collage blocked the return link')
   await checkTargets(page)
 }
 
@@ -237,10 +237,10 @@ async function routes(page, url, names, id) {
     await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
     const links = await page.locator('a').evaluateAll(nodes=>[...new Set(nodes.map(a=>a.getAttribute('href')))])
     assert(links.length>=3 && links.length<=6, `Wrong number of destinations on ${name}`)
-    await page.locator('input.lens').evaluate(lens=>{lens.value=67;lens.dispatchEvent(new Event('input',{bubbles:true}))})
+    await page.locator('button.signature').first().evaluate(button=>button.click())
     await checkTargets(page)
     const other=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))
-    assert.deepEqual(new Set(other),new Set(links),'Focus changed the destinations')
+    assert.deepEqual(new Set(other),new Set(links),'Lifting the first impression changed the destinations')
     for (const target of links) {
       assert(names.includes(target), `${name} -> ${target}`)
       if (!reachable.has(target)) distance.set(target,distance.get(name)+1)
@@ -301,15 +301,15 @@ async function exported(files, id, viewport) {
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
-          const stage=page.locator('.habitat')
-          await stage.scrollIntoViewIfNeeded()
-          const photo=()=>stage.evaluate(c=>new Promise(resolve=>requestAnimationFrame(()=>resolve(c.toDataURL()))))
-          const first=await photo()
-          const box=await stage.boundingBox()
-          await page.touchscreen.tap(box.x+box.width*.76,box.y+box.height*.5)
-          const value=Number(await page.locator('input.lens').inputValue())
-          assert(Math.abs(value-76)<=2 || Math.abs(value-24)<=2)
-          assert(await photo()!==first,'The focal plane did not move on touch')
+          const key=page.locator('button.signature').last()
+          const stage=page.locator('.lead .packet')
+          const first=await stage.screenshot()
+          await key.tap()
+          assert.equal(await key.getAttribute('aria-pressed'),'false')
+          assert(!first.equals(await stage.screenshot()),'The last contribution stayed visible')
+          await key.tap()
+          assert.equal(await key.getAttribute('aria-pressed'),'true')
+          assert(first.equals(await stage.screenshot()),'The original correspondence did not return')
           const crossref = page.locator('p a').first()
           const chapter = await crossref.getAttribute('href')
           await crossref.tap()
@@ -368,11 +368,12 @@ async function sample(page, seed) {
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
   await checkTargets(frame)
-  const lens=frame.locator('input.lens')
-  await lens.press('End')
-  assert.equal(await lens.inputValue(),'100')
-  assert(await lens.evaluate(node=>document.activeElement===node),'Focusing lost keyboard control')
-  assert.equal(await current(frame),'0','Focusing changed the page')
+  const contributor=frame.locator('button.signature').first()
+  await contributor.press('Enter')
+  assert.equal(await contributor.getAttribute('aria-pressed'),'false')
+  assert(await contributor.evaluate(node=>document.activeElement===node),'Selecting a contribution lost focus')
+  assert.equal(await current(frame),'0','Lifting a contribution changed the page')
+  assert.equal(await frame.locator('.lifted').count(),1)
   const gloss=frame.locator('details').first()
   if (await gloss.count()) {
     await gloss.locator('summary').click()
@@ -433,7 +434,7 @@ async function sample(page, seed) {
   await frame.locator('body[data-page="0"] a').first().waitFor()
   assert.equal(await scroll(),before,'Back did not restore the reading position')
   if (await gloss.count()) assert(await gloss.locator('p').isVisible(),'Back lost the open annotation')
-  assert.equal(await lens.inputValue(),'100','Back lost the focal plane')
+  assert.equal(await contributor.getAttribute('aria-pressed'),'false','Back lost the isolated contribution')
   await page.evaluate(() => history.forward())
   await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()

@@ -1,7 +1,7 @@
 import {stream} from './score.js'
 
-// An observation begins with the order of arrival. Further clauses
-// distinguish brief encounters from prolonged or repeated company.
+// A salutation names the source or a respondent. A quotation can bring
+// the name of the sender back into the same sentence.
 export function passage(book,id,paragraph,topic) {
   const {pages}=book, entry=pages[id]
   const hand=stream(pages[0].seed^0x736b79)
@@ -21,10 +21,9 @@ export function passage(book,id,paragraph,topic) {
   const used=new Set(),words=[]
   for(let i=0;i<needed || words.length<goal;i++) {
     const place=order[i%order.length], remote=pages[place]
-    const relative=entry.articles.find(a=>a.subject===place)
-    const relation=relative ? 1+Number(relative.overlap>1.17) : 0
+    const relation=place===id ? 0 : entry.copies.includes(place) ? 2 : 1
     const other=order[(i+1)%order.length]
-    const values={L:remote.arrive<entry.arrive ? 55 : 56,N:place,V:48+remote.use,T:55+relation,
+    const values={L:relation===2 ? 55 : 56,N:place,V:48+remote.use,T:55+relation,
       D:58+Number(before),C:48+entry.use,
       R:60+Number(place===topic),P:48+pages[other].use,
       A:62+Number(relation===2)}

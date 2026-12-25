@@ -1,10 +1,8 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {glass} from './glass.js'
-import {silk} from './silk.js'
-import {shoal} from './shoal.js'
-import {exposures,gathering} from './exposures.js'
+import {tear} from './tear.js'
+import {carbon} from './carbon.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -14,20 +12,21 @@ function el(tag,cls,...contents) {
 }
 
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0x2599)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x26af)
   const local=stream(page.seed+187), ink=book.ink
   const script=writing(el('canvas','').getContext('2d'),book)
-  const main=el('main','journal'), surfaces=[]
-  const axial=r()<.22, weight=r(), bank=r(), noteSize=r(), sweep=r()
+  const main=el('main','exchange'), surfaces=[]
+  const axial=r()<.2, distance=r(), column=r(), tilt=r(), width=r()
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  main.style.setProperty('--pad',`max(18px,${2.5+5*r()}vw)`)
-  main.style.setProperty('--size',`clamp(20px,${1.55+noteSize}vw,36px)`)
-  main.style.setProperty('--title',`clamp(68px,${7+12*weight}vw,32vh)`)
-  main.style.setProperty('--shore',`${Math.round(28+bank*21)}%`)
-  main.style.setProperty('--gap',`${.49+book.bend*.31}em`)
+  main.style.setProperty('--pad',`max(18px,${2+5*r()}vw)`)
+  main.style.setProperty('--size',`clamp(22px,${1.66+.89*r()}vw,38px)`)
+  main.style.setProperty('--title',`clamp(65px,${8+13*distance}vw,28vh)`)
+  main.style.setProperty('--measure',`${Math.round(27+column*31)}%`)
+  main.style.setProperty('--gap',`${.39+book.bend*.31}em`)
+  main.style.setProperty('--slant',`${Math.round(10*tilt-5)}deg`)
   if(axial) main.classList.add('vertical')
-  if(bank>.54) main.classList.add('east')
-  if(sweep<.27) main.classList.add('brief')
+  if(column>.63) main.classList.add('slip')
+  if(width<.42) main.classList.add('wide')
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -51,12 +50,6 @@ export function publication(book,id) {
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  const render=subject=>book.pages[subject].use%2 ? silk : glass
-  function specimen(subject,primary=false) {
-    const canvas=el('canvas',primary ? 'habitat' : 'drawing')
-    surfaces.push({canvas,subject,primary})
-    return canvas
-  }
   let number=0
   function note(target,limit=Infinity,plain=false) {
     const p=el('p','copy'),marked=new Set()
@@ -73,150 +66,127 @@ export function publication(book,id) {
     return p
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,72)))
-  const title=el('h1','',word(id,370,ink,axial))
-  const sight=specimen(id,true)
-  const lens=el('input','lens')
-  lens.type='range';lens.min=0;lens.max=100;lens.value=0
-  lens.setAttribute('aria-label','Focus on the interior')
-  const scale=el('div','scale',word(55,74),lens,word(56,74))
-  const field=el('div','field',sight,scale)
-  const near=page.articles.reduce((a,b)=>a.overlap>b.overlap?a:b).subject
-  const partner=link(near,'partner',word(near,140))
-  const lead=el('article','lead')
-  const invitation=el('div','cover',title,partner)
-  const report=note(undefined,2)
-  const method=stream(book.pages[0].seed^0x2555)()
-  const interval=method<.27, gatheringMode=method>=.27 && method<.52
-  const neighbors=el('div','company')
-  for(const {subject,overlap} of page.articles) if (subject!==near) {
-    const a=link(subject,'relative',word(subject,84))
-    if(!gatheringMode && book.tone>.52 && overlap>.5) a.prepend(specimen(subject))
-    if (!gatheringMode && sweep>.73 && overlap>.44) neighbors.append(el('div','entry',a,note(subject,1)))
-    else neighbors.append(a)
+  const controls=[]
+  function copy(subject,cls) {
+    const canvas=el('canvas',cls)
+    surfaces.push({canvas,subject})
+    return canvas
   }
-  if(interval) {
-    main.classList.add('interval')
-    lens.setAttribute('aria-label','Advance the motion study')
-    field.prepend(scale)
-    lead.append(invitation,field,el('div','excerpt',report,neighbors))
-  } else if (gatheringMode) {
-    main.classList.add('encounter')
-    lens.setAttribute('aria-label','Observe the company at this moment')
-    if (book.stock<.35) lead.append(invitation,field,neighbors,report)
-    else if (book.spread<.32) lead.append(report,neighbors,field,invitation)
-    else lead.append(neighbors,field,invitation,report)
-  } else if(book.orbit>.66 && !axial) {
-    lead.classList.add('notebook')
-    const group=el('div','observations',invitation,report)
-    for(const entry of [...neighbors.children]) {
-      const line=el('div','aside',entry)
-      if(entry.matches('a')) line.append(note(Number(entry.dataset.target),2))
-      group.append(line)
+  function packet(author) {
+    const envelope=el('div','packet')
+    for (const subject of book.pages[author].layers) {
+      const image=copy(subject,'impression')
+      const r=stream(book.pages[subject].seed^0x5026)
+      const x=(r()-.5)*36, y=(r()-.5)*31
+      image.style.setProperty('--x',`${x}%`)
+      image.style.setProperty('--y',`${y}%`)
+      image.style.setProperty('--roll',`${(r()-.5)*40}deg`)
+      envelope.append(image)
     }
-    lead.append(group,field)
-  } else if(axial) lead.append(invitation,el('div','intro',report,field,neighbors))
-  else if (book.pen<.31) {
-    lead.classList.add('submerged')
-    lead.append(invitation,field,report,neighbors)
-  } else if (book.pen<.62) {
-    lead.classList.add('pairs')
-    lead.append(el('div','intro',invitation,report,neighbors),field)
-  } else {
-    lead.classList.add('panorama')
-    lead.append(neighbors,field,invitation,report)
+    return envelope
   }
+  function signature(subject) {
+    const image=copy(subject,'seal'), label=word(subject,94)
+    const button=el('button','signature',image,label)
+    button.type='button'
+    button.dataset.author=subject
+    button.setAttribute('aria-label',`Include contribution ${subject}`)
+    button.setAttribute('aria-pressed','true')
+    controls.push(button)
+    return button
+  }
+  const lead=el('article','lead'), letter=packet(id)
+  const title=el('h1','',word(id,370,ink,axial))
+  const recipient=page.copies[0]??page.links[0]
+  const address=link(recipient,'address',word(recipient,110))
+  const opening=note(undefined,2)
+  const underprint=note(recipient,3,true)
+  underprint.classList.add('draft')
+  letter.append(underprint)
+  const legends=el('div','legends')
+  for(const author of page.layers) {
+    const stamp=signature(author)
+    if(author!==id && book.spread>.51) legends.append(el('div','annotation',stamp,note(author,1)))
+    else legends.append(stamp)
+  }
+  const head=el('div','heading',address,title)
+  const exchange=el('div','dispatch',letter,legends)
+  if (axial) lead.append(head,el('div','post',opening,exchange))
+  else if (book.pen<.3) lead.append(opening,exchange,head)
+  else if (book.pen<.53) lead.append(head,opening,exchange)
+  else if (book.pen<.78) lead.append(el('div','post',head,opening,legends),letter)
+  else lead.append(address,el('div','poster',letter,title),legends,opening)
   main.append(lead)
 
-  // Compare groups seen together in the same interval. Illustrations sit
-  // in the account, or in shared clearings between two accounts.
-  const body=el('article','body'), sightings=new Map()
-  const edition=stream(book.pages[0].seed^0x250a), grouping=edition(), chorus=edition(), gaps=edition()
-  for(const encounter of page.articles) {
-    const {overlap,subject}=encounter, earlier=book.pages[subject].arrive<page.arrive
-    const group=grouping<.31 ? earlier : grouping<.69 ? Math.floor(overlap*2) : subject
-    if (!sightings.has(group)) sightings.set(group,[])
-    sightings.get(group).push({...encounter,earlier})
-  }
-  for (const group of sightings.values()) {
-    const watch=el('div','watch'), plates=el('div','pool')
-    if (group.length>1 && chorus>.47) watch.classList.add('choir')
-    for(const {subject,earlier,plate,overlap,paragraphs} of group) {
-      const heading=el('h2','',link(subject,'record',word(subject,200)))
-      const section=el('section',earlier ? 'earlier' : 'later',heading)
-      const texts=Array.from({length:paragraphs},()=>note(subject))
-      const summary=el('summary','',word(48+book.pages[subject].use,84))
-      summary.setAttribute('aria-label','Read a field note')
-      if (plate) {
-        const image=link(subject,'image',specimen(subject))
-        const figure=el('figure','',image,el('figcaption','',word(subject,68),word(earlier?55:56,60)))
-        figure.style.setProperty('--depth',`${Math.round(24+Math.min(1,overlap/2)*31)}vw`)
-        if (group.length>1 && gaps<.41) plates.append(figure)
-        else texts.splice(Math.floor(local()*(texts.length+1)),0,figure)
-      }
-      section.style.setProperty('--side',`${Math.round(Math.min(1,overlap/2)*37)}%`)
-      const layout=stream(book.pages[subject].seed^0x178)()
-      if (layout<.25) section.classList.add('dispatch')
-      else if (layout<.48) section.classList.add('margin')
-      else if (gaps>.68 && local()>.2) section.classList.add('shelf')
-      else if(chorus<.36 || local()<.27) section.classList.add('curl')
-      section.append(...texts,el('details','',summary,note(subject,3,true)))
-      watch.append(section)
+  // Original messages and replies can be read in sequence, by contributor,
+  // or as a common illustrated correspondence with marginal quotations.
+  const body=el('article','body'), proof=el('div','prints'), letters=new Map()
+  const edition=stream(book.pages[0].seed^0x260b), binding=edition(), split=edition(), flow=edition()
+  for(const {subject,plate,paragraphs} of page.articles) {
+    const sent=book.pages[subject], quoted=page.copies.includes(subject)
+    const heading=el('h2','',link(subject,'nameplate',word(subject,210)))
+    const entry=el('section',quoted ? 'source' : 'reply',heading)
+    entry.dataset.author=subject
+    const passages=Array.from({length:paragraphs},()=>note(subject))
+    if(plate) {
+      const image=link(subject,'image',packet(subject))
+      const figure=el('figure','',image,el('figcaption','',word(subject,64),word(quoted?55:56,60)))
+      figure.style.setProperty('--depth',`${Math.round(20+local()*27)}vw`)
+      if(flow<.31) proof.append(figure)
+      else passages.splice(Math.floor(local()*(paragraphs+1)),0,figure)
     }
-    if (plates.childElementCount && gaps<.2) body.append(plates)
-    body.append(watch)
-    if (plates.childElementCount && gaps>=.2) body.append(plates)
+    const summary=el('summary','',word(48+sent.use,76))
+    summary.setAttribute('aria-label','Open a postscript')
+    entry.append(...passages,el('details','',summary,note(subject,3,true)))
+    entry.style.setProperty('--advance',`${Math.round(local()*31)}%`)
+    if (sent.use<3 && split>.4) entry.classList.add('marginal')
+    else if (local()<.45) entry.classList.add('column')
+    const group=binding<.33 ? quoted : binding<.61 ? sent.copies[0] : subject
+    if(!letters.has(group)) letters.set(group,el('div','bundle'))
+    letters.get(group).append(entry)
   }
+  for(const group of letters.values()) {
+    if(group.childElementCount>1 && split<.64) group.classList.add('notes')
+    if(proof.childElementCount && flow<.15 && !proof.parentNode) body.append(proof)
+    body.append(group)
+  }
+  if(proof.childElementCount && !proof.parentNode) body.append(proof)
   main.append(body)
 
-  // The field itself is a second way to move the focal plane. Keep native
-  // vertical scrolling on touch screens and the range for keyboard access.
-  function focusAt(e) {
-    const rect=sight.getBoundingClientRect()
-    const value=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))
-    lens.value=Math.round((book.rtl ? 1-value : value)*100)
-    lens.dispatchEvent(new Event('input',{bubbles:true}))
-  }
-  sight.onpointerdown=e=>{sight.setPointerCapture(e.pointerId);focusAt(e)}
-  sight.onpointermove=e=>{if(sight.hasPointerCapture(e.pointerId)) focusAt(e)}
-  let school,study,previous
-  function paint(time,mouse) {
-    const focal=lens.valueAsNumber/100
-    if (gatheringMode && previous!==focal) {
-      previous=focal
-      const instant=page.arrive+focal*(page.depart-page.arrive)
-      for(const link of lead.querySelectorAll('a')) {
-        const peer=book.pages[link.dataset.target]
-        link.classList.toggle('present',peer.arrive<=instant && instant<=peer.depart)
-      }
+  function select(indices) {
+    for(const [i,key] of controls.entries()) {
+      const show=!indices.includes(i)
+      key.setAttribute('aria-pressed',String(show))
+      letter.children[i].classList.toggle('lifted',!show)
+      for(const entry of body.querySelectorAll(`section[data-author="${key.dataset.author}"]`)) entry.classList.toggle('isolated',!show)
     }
-    for (const surface of surfaces) {
-      const {canvas,subject,primary}=surface
+    letter.classList.toggle('blank',indices.length===controls.length)
+  }
+  const readings=()=>controls.flatMap((button,i)=>button.getAttribute('aria-pressed')==='false' ? [i] : [])
+  for(const [i,key] of controls.entries()) key.onclick=()=>{
+    const current=readings()
+    select(current.includes(i) ? current.filter(j=>j!==i) : [...current,i])
+    key.dispatchEvent(new Event('change',{bubbles:true}))
+  }
+  function paint(time,mouse) {
+    for(const surface of surfaces) {
+      const {canvas,subject}=surface
       const rect=canvas.getBoundingClientRect()
       if (!rect.width || !rect.height || rect.bottom<0 || rect.top>innerHeight) continue
-      const w=canvas.clientWidth,h=canvas.clientHeight, ratio=Math.min(1.6,devicePixelRatio,1440/Math.max(w,h))
-      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+h)
-      const miniature=w<210
-      const active=!!time && !miniature
-      const focus=primary ? focal : active ? .5+.5*drift : .5
+      const w=canvas.clientWidth,h=canvas.clientHeight
+      const ratio=Math.min(1.45,devicePixelRatio,(letter.contains(canvas)?1100:760)/Math.max(w,h))
+      const fixed=!time || canvas.classList.contains('seal') || !letter.contains(canvas)
       if(canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
         canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
-      } else if(!active && surface.fixed===focus) continue
-      surface.fixed=active ? -1 : focus
+      } else if (fixed && surface.fixed) continue
+      surface.fixed=fixed
       const ctx=canvas.getContext('2d')
       ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
       ctx.clearRect(0,0,w,h)
-      const cursor=active ? [mouse[0],mouse[1]+drift*.24] : [0,0]
-      if (primary && (interval || gatheringMode)) {
-        study??=(interval ? exposures : gathering)(book,id,render)
-        study(ctx,w,h,active ? time : 0,cursor,focus)
-        continue
-      }
-      if (primary && book.stock>.34) {
-        school??=shoal(book,id,render)
-        school(ctx,w,h,active ? time : 0,cursor,focus)
-      }
-      render(subject)(ctx,book,subject,w,h,active ? time : 0,cursor,focus)
+      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+h)
+      const render=book.pages[subject].use%2 ? carbon : tear
+      render(ctx,book,subject,w,h,fixed ? 0 : time,fixed ? [0,0] : [mouse[0],mouse[1]+drift*.31],word)
     }
   }
-  return {main,paint,lens}
+  return {main,paint,select,readings}
 }

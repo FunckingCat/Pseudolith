@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],focus=0) {
+function show(id,position=0,next=publication(book,id),notes=[],indices=[]) {
   turn?.cancel()
   turn=null
   current=next
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  current.lens.value=focus
+  current.select(indices)
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,48 +33,37 @@ function show(id,position=0,next=publication(book,id),notes=[],focus=0) {
   draw()
 }
 
-// A lit specimen stays sharp while successive focal planes come into view.
-function dive(link,next,seed) {
+// A reply arrives in separate passes; the borrowed ink settles first.
+function deliver(link,next,seed) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const x=(box.left+box.right)/2, y=(box.top+box.bottom)/2
-  const timing={duration:600,easing:'cubic-bezier(.36,.1,.24,1)'}
-  layer.style.transformOrigin=`${x}px ${y}px`
-  const target=next.main.querySelector('.habitat')
-  const portrait=target.getBoundingClientRect()
-  const dx=x-portrait.left-portrait.width/2, dy=y-portrait.top-portrait.height/2
-  if (next.main.classList.contains('interval')) {
-    const strip=next.main.querySelector('.field')
-    strip.animate([{transform:`translateX(${x<innerWidth*.5 ? -80 : 80}vw)`},{transform:'none'}],timing)
-    return layer.animate([{clipPath:`inset(${y}px 0 ${innerHeight-y}px)`},
-      {clipPath:'inset(0 0 0)',offset:.95},{clipPath:'inset(0 0 0)'}],timing)
+  const timing={duration:600,easing:'cubic-bezier(.3,.17,.22,1)'}
+  const sign=seed%2 ? 1 : -1
+  for(const [i,node] of next.main.querySelectorAll('.lead .impression, .lead .copy, .heading, .back').entries()) {
+    const rect=node.getBoundingClientRect()
+    const x=box.left-rect.left,y=box.top-rect.top
+    const off=(i%2 ? -1 : 1)*sign
+    node.animate([{translate:`${x}px ${y}px`,rotate:`${off*23}deg`,scale:'.28'},
+      {translate:`${off*6}vw ${i%3*3}vh`,rotate:`${off*5}deg`,scale:'1',offset:.39},
+      {translate:'0px 0px',rotate:'0deg',scale:'1',offset:.94},
+      {translate:'0px 0px',rotate:'0deg',scale:'1'}],timing)
   }
-  if (next.main.classList.contains('encounter')) {
-    const radial=r=>`circle(${r}vmax at ${x}px ${y}px)`
-    target.animate([{transform:'scale(3)',filter:'blur(8px)'},{transform:'none',filter:'none'}],timing)
-    return layer.animate([{clipPath:radial(0)},{clipPath:radial(150)}],timing)
-  }
-  target.animate([{transform:`translate(${dx}px,${dy}px) scale(.43)`},
-    {transform:`rotate(${seed%29-14}deg) scale(1.16)`,offset:.63},
-    {transform:'none'}],timing)
-  next.main.querySelector('.cover').animate([{opacity:0,filter:'blur(20px)'},
-    {opacity:1,filter:'none',offset:.91},{opacity:1,filter:'none'}],timing)
-  return layer.animate([{opacity:0,transform:'scale(2.4)'},
-    {opacity:.72,transform:'scale(1.46)',offset:.38},
-    {opacity:1,transform:'none',offset:.95},{opacity:1,transform:'none'}],timing)
+  return layer.animate([{opacity:0,translate:`${sign*32}vw 0px`,rotate:`${sign*8}deg`},
+    {opacity:.94,translate:'0px 0px',rotate:'0deg',offset:.57},
+    {opacity:1,translate:'0px 0px',rotate:'0deg'}],timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),focus:current.lens.value},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),indices:current.readings()},'')
   if (!reduced.matches) {
-    turn=dive(link,next,book.pages[target].seed)
+    turn=deliver(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -92,12 +81,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.focus)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.indices)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.lens.value)
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.readings())
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {
@@ -105,7 +94,7 @@ onpointermove=event=>{
     redraw()
   }
 }
-for(const event of ['pointerover','pointerout','focusin','focusout','input']) document.addEventListener(event,redraw)
+for(const event of ['pointerover','pointerout','focusin','focusout','change']) document.addEventListener(event,redraw)
 onpointerleave=()=>{ mouse=[0,0];redraw() }
 onresize=onscroll=redraw
 show(Number(document.body.dataset.page))

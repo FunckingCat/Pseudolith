@@ -1,12 +1,13 @@
 import {stream} from './score.js'
 import {counter} from './counter.js'
 import {orbit} from './orbit.js'
+import {mark} from './mark.js'
 
-// A word has two banks, separated by the stem. The height of its vowels
-// determines whether they hang from the cap or rest on the baseline.
+// A short signature and the quoted name share their first strokes.
 export function writing(c,book) {
   const r=stream(book.pages[0].seed^0x24b)
-  const stamp=r()<.5 ? orbit(book) : counter(book)
+  const hand=r()
+  const stamp=hand<.48 ? mark(book) : hand<.73 ? orbit(book) : counter(book)
   const breadth=.58+.42*r(), rise=r(), stress=.56+.44*r(), spacing=.03+.17*r()
   const cap=r()<.5, width=Array.from({length:64},()=>.65+.35*r())
   function sign(id,x,y,size,color,opacity=1,ctx=c) {
