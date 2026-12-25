@@ -20,7 +20,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      // The shortest way back is computed only after intersecting the views.
+      // The shortest way back is computed only after casting the encounters.
       if (id) {
         assert(links.includes(pages[id].parent))
         assert.notEqual(pages[id].parent,id)
@@ -48,25 +48,26 @@ test('editions vary their breadth without forcing a numbered sequence', () => {
   assert(books.some(b=>b.pages.some((p,i)=>p.parent===0 && !b.pages.some(q=>q.parent===i))), 'Every introductory text forces a continuation')
 })
 
-test('a pair of projections links exactly when they share a field of view',()=>{
-  const directions=new Set()
+test('each encounter cites exactly the scenes which share its speakers',()=>{
+  const roles=new Set()
   for(let i=0;i<200;i++) {
-    const {pages,vocabulary}=compose(`sightline/${i}`)
+    const {pages,vocabulary}=compose(`summit/${i}`)
     assert.equal(new Set(vocabulary.map(word=>word.join(','))).size,64)
     for (const [id,page] of pages.entries()) {
+      assert.equal(new Set(page.cast).size,2)
+      for(const actor of page.cast) assert(page.links.some(j=>pages[j].cast.includes(actor)))
       for(const [j,other] of pages.entries()) {
         if(id===j)continue
-        const angle=other.angle-page.angle
-        const offset=Math.atan2(Math.sin(angle),Math.cos(angle))
-        assert.equal(page.links.includes(j),Math.abs(offset)<=(page.arc+other.arc)/2)
-        if(!page.links.includes(j))continue
+        const shared=page.cast.filter(a=>other.cast.includes(a))
+        assert.equal(page.links.includes(j),!!shared.length)
+        if(!shared.length)continue
         const part=page.articles.find(a=>a.subject===j)
-        assert(Math.abs(part.offset-offset)<1e-10)
-        directions.add(Math.sign(part.offset))
+        assert.deepEqual(part.shared,shared)
+        roles.add(shared.length)
       }
     }
   }
-  assert.deepEqual(directions,new Set([-1,1]))
+  assert.deepEqual(roles,new Set([1,2]))
 })
 
 test('publications vary article lengths and use only local references', () => {

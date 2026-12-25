@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],warm=false) {
+function show(id,position=0,next=publication(book,id),notes=[],side=0) {
   turn?.cancel()
   turn=null
   current=next
+  current.select(side)
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  current.select(warm)
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,40 +33,36 @@ function show(id,position=0,next=publication(book,id),notes=[],warm=false) {
   draw()
 }
 
-// A warm patch bleeds across the old page, revealing the next colourway
-// at a slightly different rate along each of the two paper axes.
-function bleed(link,next,seed) {
+// A clicked frame fills the sheet. The two actors enter from opposite
+// edges, like successive cels sliding beneath a single aperture.
+function cut(link,next) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const timing={duration:600,easing:'cubic-bezier(.39,.02,.22,1)'}
+  const timing={duration:600,easing:'cubic-bezier(.51,.06,.15,1)'}
   const x=box.left+box.width*.5,y=box.top+box.height*.5
-  const ground=next.main.querySelector('.thermal')
-  ground.animate([{filter:'saturate(3) blur(32px)',scale:'1.52'},
-    {filter:'saturate(1.7) blur(6px)',scale:'.93',offset:.65},{filter:'none',scale:'1'}],timing)
-  const petals=3+seed%9, direction=seed%2 ? 1 : -1
-  const edge=t=>{
-    const points=[]
-    for(let i=0;i<60;i++) {
-      const a=i/30*Math.PI
-      const length=t*(1.9+.3*Math.cos(a*petals+t*direction*4)+.17*Math.sin(a*7))
-      points.push(`${x+length*innerWidth*Math.cos(a)}px ${y+length*innerHeight*Math.sin(a)}px`)
-    }
-    return `polygon(${points.join(',')})`
+  const origin=`${x}px ${y}px`
+  for(const [i,key] of next.main.querySelectorAll('.actor').entries()) {
+    const sign=(i===0)!==book.rtl ? -1 : 1
+    key.animate([{translate:`${sign*115}% 0`},{translate:`${-sign*7}% 0`,offset:.65},{translate:'0 0'}],timing)
   }
-  return layer.animate(Array.from({length:12},(_,i)=>({clipPath:edge(i/11)})),timing)
+  return layer.animate([
+    {transformOrigin:origin,transform:'scale(.06)',outline:'45px solid var(--ink)'},
+    {transformOrigin:origin,transform:'scale(.8)',outline:'6px solid var(--ink)',offset:.52},
+    {transformOrigin:origin,transform:'scale(1)',outline:'0 solid var(--ink)'}
+  ],timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),warm:current.main.classList.contains('warm')},'')
+  history.replaceState({...history.state,position:scrollY,notes:openNotes(),side:Number(current.main.dataset.side)},'')
   if (!reduced.matches) {
-    turn=bleed(link,next,book.pages[target].seed)
+    turn=cut(link,next)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -84,12 +80,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.warm)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.side)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.main.classList.contains('warm'))
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),Number(current.main.dataset.side))
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {
@@ -100,7 +96,8 @@ onpointermove=event=>{
 for(const event of ['pointerover','pointerout','focusin','focusout','change']) document.addEventListener(event,redraw)
 onpointerleave=()=>{ mouse=[0,0];redraw() }
 onresize=onscroll=redraw
-show(Number(document.body.dataset.page))
+const saved=preview ? null : history.state
+show(Number(document.body.dataset.page),saved?.position,undefined,saved?.notes,saved?.side)
 setInterval(()=>{
   if (!turn && !reduced.matches && !document.hidden && (!preview || frameElement?.offsetHeight)) redraw()
 },42)

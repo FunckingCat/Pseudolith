@@ -1,8 +1,7 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {print} from './heat.js'
-import {bloom} from './bloom.js'
+import {theatre} from './theatre.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -12,19 +11,17 @@ function el(tag,cls,...contents) {
 }
 
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0x2800)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x29af)
   const local=stream(page.seed+187), ink=book.ink
   const script=writing(el('canvas','').getContext('2d'),book)
-  const main=el('main','almanac'), sheets=[]
-  const width=r(), line=r(), verso=r(), open=r(), dotted=r()<.44
+  const stage=theatre(book), shots=[]
+  const main=el('main','comic')
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  main.style.setProperty('--pad',`max(18px,${2.5+5*r()}vw)`)
-  main.style.setProperty('--size',`clamp(21px,${1.7+.64*r()}vw,32px)`)
-  main.style.setProperty('--title',`clamp(76px,${10+14*line}vw,28vh)`)
-  main.style.setProperty('--axis',`${Math.round(25+width*28)}%`)
+  main.style.setProperty('--pad',`${r()*7}vw`)
+  main.style.setProperty('--size',`clamp(22px,${1.7+.64*r()}vw,32px)`)
+  main.style.setProperty('--gutter',`${Math.round(4+r()*17)}px`)
   main.style.setProperty('--gap',`${.39+book.bend*.31}em`)
-  if (dotted) main.classList.add('dot')
-  if (verso>.53) main.classList.add('reverse')
+  main.style.setProperty('--radius',book.pen>.5 ? '0' : `${.3+book.pen*4}em`)
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -48,10 +45,10 @@ export function publication(book,id) {
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  let number=0
-  function note(target,limit=Infinity,plain=false,hot=false,verse=number++) {
+  let number=1
+  function note(target,limit=Infinity,plain=false,speaker,verse=number++) {
     const p=el('p','copy'),marked=new Set()
-    for (const token of passage(book,id,verse,target,hot)) {
+    for (const token of passage(book,id,verse,target,speaker)) {
       const address=token.id, mention=!plain && page.links.includes(address) && !marked.has(address) && marked.size<2
       const text=word(address,52)
       p.append(mention ? link(address,'name',text) : el('span','term',text))
@@ -64,116 +61,147 @@ export function publication(book,id) {
     return p
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,72)))
-  const companion=page.articles.reduce((a,b)=>Math.abs(a.offset)>Math.abs(b.offset)?a:b).subject
-  const title=el('h1','',word(id,338,ink,line<.16))
-  const picture=el('canvas','thermal')
-  const paper=print(book,id,word(companion,284))
-  const pin=el('button','keep',word(48+page.use,110))
-  pin.type='button'
-  pin.setAttribute('aria-label','Keep the hidden verse visible')
-  const credit=link(companion,'credit',word(companion,126))
-  const panel=el('div','panel',pin,credit)
-  const verse=number++
-  const couplet=el('div','couplet',note(companion,2,false,false,verse),note(companion,2,false,true,verse))
-  const links=el('div','metres')
-  for(const entry of page.articles) if (entry.subject!==companion) {
-    const ref=link(entry.subject,'metre',word(entry.subject,116))
-    if(book.tone<.42) links.append(el('div','excerpt',ref,note(entry.subject,1)))
-    else links.append(ref)
+  const angle=(r()+page.use*.067)%1, cut=r(), framing=r()
+  const title=el('h1','',word(id,300,ink,angle<.22))
+  const line=el('div','line')
+  const actors=page.cast.map((speaker,i)=>{
+    const image=el('canvas','sprite')
+    const key=el('button','actor',image,word(55+speaker%9,76))
+    key.type='button'
+    key.setAttribute('aria-label',`Read delegate ${speaker+1}`)
+    key.onclick=()=>{
+      select(i)
+      key.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    return key
+  })
+  function shot(subject,solo=false) {
+    const image=el('canvas','frame')
+    shots.push({image,subject,solo})
+    return link(subject,'image',image)
   }
+  const credits=el('div','credits')
+  for(const a of page.articles) credits.append(link(a.subject,'episode',word(a.subject,112)))
   const lead=el('article','lead')
-  if(open<.28) {
-    lead.classList.add('flood')
-    lead.append(panel,picture,title,couplet,links)
-  } else if(open<.55) {
-    lead.classList.add('verse')
-    lead.append(el('div','prelude',title,links),picture,el('div','reading',panel,couplet))
-  } else if(open<.8) {
-    lead.classList.add('margin')
-    lead.append(el('div','reading',panel,couplet,title),el('div','print',picture,links))
+  const cutaway=()=>shot(page.links[0],true)
+  const landscape=angle>=.22 && angle<.44 ? el('canvas','horizon') : null
+  if(angle<.22) {
+    lead.classList.add('vertical')
+    lead.append(title,line,...actors,credits,cutaway())
+  } else if(angle<.44) {
+    lead.classList.add('burst')
+    lead.append(landscape,el('div','byline',title,credits),...actors,line)
+  } else if(angle<.68) {
+    lead.classList.add('reel')
+    const replies=page.cast.map((speaker,i)=>{
+      const target=page.articles.find(a=>a.shared.includes(speaker)).subject
+      return el('div','reply',actors[i],note(target,2,false,speaker))
+    })
+    lead.append(line,replies[0],title,cutaway(),replies[1],credits)
+  } else if(angle<.85) {
+    lead.classList.add('aside')
+    const frames=el('div','rushes',...page.links.map(subject=>shot(subject,true)))
+    lead.append(el('div','booth',title,...actors),el('div','asideText',line,frames,credits))
   } else {
-    lead.classList.add('broadside')
-    lead.append(links,el('div','overprint',picture,title),panel,couplet)
+    lead.classList.add('reverse')
+    lead.append(cutaway(),line,title,...actors,credits)
   }
   main.append(lead)
 
-  // Longer poems interleave voices at the line break. Smaller ones gather
-  // around a shared colour plate or run down a single margin.
-  const body=el('article','body'), inked=[], cold=[]
-  const spread=stream(book.pages[0].seed^0xf1a9), binding=spread(), gap=spread(), flow=spread()
-  for (const {subject,offset,plate,paragraphs} of page.articles) {
-    const opening=el('h2','',link(subject,'poem',word(subject,212)))
-    const stanzas=Array.from({length:paragraphs},(_,j)=>note(subject,Infinity,false,j%2===1))
-    const section=el('section',offset<0 ? 'morning' : 'noon',opening)
+  // Cut on a change of speaker, not at a fixed paragraph count. In some
+  // editions, paired encounters run as one long conversation across frames.
+  const body=el('article','body'), strips=[]
+  for(const {subject,shared,plate,paragraphs} of page.articles) {
+    const section=el('section','')
+    section.dataset.subject=subject
+    const speaker=shared[0], other=page.cast.find(a=>a!==speaker)
+    const r=stream(book.pages[subject].seed^0x7365)
+    const framingHere=r(), solo=shared.length===1 && framingHere>.28
+    const heading=el('h2','',link(subject,'episode',word(subject,176)))
+    const lines=Array.from({length:paragraphs},(_,j)=>{
+      const actor=j%2 ? other : speaker
+      const p=note(subject,Infinity,false,actor)
+      p.classList.add(actor===page.cast[0] ? 'first' : 'second')
+      return p
+    })
+    const cue=el('summary','',word(55+speaker%9,68))
+    cue.setAttribute('aria-label','Read a private reply')
+    const post=el('details','',cue,note(subject,3,true,speaker))
+    const figure=el('figure','')
     if(plate) {
-      const image=el('canvas','sample')
-      sheets.push({subject,image})
-      const figure=el('figure','',link(subject,'image',image),el('figcaption','',word(subject,76),word(48+book.pages[subject].use,70)))
-      const after=Math.round((offset/page.arc+.5)*paragraphs)
-      stanzas.splice(Math.max(0,after),0,figure)
+      figure.append(shot(subject,solo),el('figcaption','',word(subject,76),word(55+speaker%9,72)))
+      figure.style.setProperty('--height',`${Math.round(24+r()*42)}vh`)
     }
-    const cue=el('summary','',word(55+book.pages[subject].use,68))
-    cue.setAttribute('aria-label','Read the answering stanza')
-    section.append(...stanzas,el('details','',cue,note(subject,3,true,true)))
-    const beat=stream(book.pages[subject].seed^0x1833)()
-    section.style.setProperty('--pause',`${Math.round(local()*27)}%`)
-    section.style.setProperty('--extent',`${Math.round(22+beat*31)}vw`)
-    if (beat<.31) section.classList.add('interlude')
-    else if (flow+beat>1.3) section.classList.add('duet')
-    else if (gap<.5) section.classList.add('mirror')
-    if(binding<.35 && offset<0) cold.push(section)
-    else inked.push(section)
+    section.append(heading)
+    if(framingHere<cut*.8) {
+      section.className='closeup'
+      if(plate)section.append(figure)
+      section.append(el('div','conversation',...lines,post))
+    } else {
+      section.className=framingHere>.67 ? 'alternating' : 'chorus'
+      if(plate)lines.splice(Math.floor(local()*(paragraphs+1)),0,figure)
+      section.append(...lines,post)
+    }
+    if(framing<.36 && shared.length===2) strips.unshift(section)
+    else strips.push(section)
   }
-  if(inked.length && cold.length) {
-    body.classList.add('opposed')
-    body.append(el('div','side',...cold),el('div','side',...inked))
-  } else if(binding>.74) {
-    // Set all first stanzas together, then take up the longer versions.
-    const prologue=el('div','prologue')
-    for (const group of [...cold,...inked]) {
-      const subject=Number(group.querySelector('.poem').dataset.target)
-      const first=group.querySelector('p')
-      prologue.append(el('div','source',link(subject,'metre',word(subject,116)),first))
-    }
-    body.append(prologue,...cold,...inked)
-  } else body.append(...cold,...inked)
+  if(framing>.63) {
+    const stripsByVoice=page.cast.map(()=>el('div','strip'))
+    strips.forEach((section,i)=>{
+      const shared=page.articles[i].shared
+      const side=shared.length===2 ? i%2 : page.cast.indexOf(shared[0])
+      stripsByVoice[side].append(section)
+    })
+    if(stripsByVoice.every(s=>s.childElementCount)) {
+      body.classList.add('parallel')
+      body.append(...stripsByVoice)
+    } else body.append(...strips)
+  } else body.append(...strips)
   main.append(body)
 
-  function select(on,animate=false) {
-    paper.pin(on,animate)
-    pin.setAttribute('aria-pressed',String(on))
-    main.classList.toggle('warm',on)
+  const order=Array.from(body.children)
+  function select(side) {
+    const speaker=page.cast[side]
+    if(Number(main.dataset.side)===side)return
+    main.dataset.side=side
+    // Move the chosen speaker's recollections ahead of second-hand accounts.
+    if(body.classList.contains('parallel')) body.append(order[side],order[1-side])
+    else {
+      const witnessed=node=>book.pages[node.dataset.subject].cast.includes(speaker)
+      body.append(...order.slice().sort((a,b)=>witnessed(b)-witnessed(a)))
+    }
+    actors.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===side)))
+    const opening=note(undefined,1,false,speaker,0)
+    const reply=Number(opening.querySelector('a').dataset.target)
+    line.replaceChildren(link(reply,'episode',word(reply,112)),opening)
   }
-  function rub(e) {
-    const rect=picture.getBoundingClientRect()
-    paper.rub((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
-  }
-  picture.onpointermove=picture.onpointerdown=rub
-  pin.onclick=()=>{
-    select(!main.classList.contains('warm'),true)
-    pin.dispatchEvent(new Event('change',{bubbles:true}))
-  }
-  select(false)
   function paint(time,mouse) {
-    const rect=picture.getBoundingClientRect()
-    if (rect.width && rect.height && rect.bottom>=0 && rect.top<innerHeight) {
-      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)
-      paper.draw(picture,time,mouse,drift)
-    }
-    for(const sheet of sheets) {
-      const {image,subject}=sheet
-      const bounds=image.getBoundingClientRect()
-      if(!bounds.width || !bounds.height || bounds.bottom<0 || bounds.top>innerHeight)continue
-      const w=image.clientWidth,h=image.clientHeight, ratio=Math.min(1.42,devicePixelRatio,960/Math.max(w,h))
-      const hot=main.classList.contains('warm')
-      if (image.width!==Math.round(w*ratio)||image.height!==Math.round(h*ratio)) {
-        image.width=Math.round(w*ratio);image.height=Math.round(h*ratio)
-      } else if(sheet.hot===hot) continue
-      sheet.hot=hot
+    const side=Number(main.dataset.side)
+    for(const [i,key] of actors.entries()) {
+      const image=key.firstChild, rect=image.getBoundingClientRect()
+      if(!rect.width || rect.bottom<0 || rect.top>=innerHeight) continue
       const c=image.getContext('2d')
-      c.clearRect(0,0,image.width,image.height)
-      bloom(c,book,subject,image.width,image.height,hot)
+      if(image.width!==100){image.width=100;image.height=80}
+      c.clearRect(0,0,100,80)
+      c.drawImage(stage.portrait(page.cast[i],(i===0)!==book.rtl ? 1 : -1,time,i===side),0,0)
+    }
+    if(landscape && landscape.clientWidth && landscape.getBoundingClientRect().bottom>=0) {
+      const h=Math.max(60,Math.round(238*landscape.clientHeight/landscape.clientWidth))
+      if(landscape.height!==h || landscape.width!==238){landscape.width=238;landscape.height=h}
+      stage.panel(landscape,id,time,mouse,null,false,0)
+    }
+    for(const {image,subject,solo} of shots) {
+      const rect=image.getBoundingClientRect()
+      if(!rect.width || !rect.height || rect.bottom<0 || rect.top>=innerHeight)continue
+      const k=Math.min(.38,300/Math.max(rect.width,rect.height))
+      const w=Math.round(rect.width*k),h=Math.round(rect.height*k)
+      if(image.width!==w || image.height!==h){image.width=w;image.height=h}
+      const pair=book.pages[subject].cast
+      const voice=pair.includes(page.cast[side]) ? page.cast[side] : page.cast[1-side]
+      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)
+      stage.panel(image,subject,time,mouse,voice,solo,drift)
     }
   }
+  select(0)
   return {main,paint,select}
 }

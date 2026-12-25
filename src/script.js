@@ -1,15 +1,11 @@
 import {stream} from './score.js'
-import {counter} from './counter.js'
-import {orbit} from './orbit.js'
-import {mark} from './mark.js'
-import {sprig} from './sprig.js'
+import {cell} from './cell.js'
+import {reed} from './reed.js'
 
 export function writing(c,book) {
-  const r=stream(book.pages[0].seed^0x24b)
-  const hand=r()
-  const stamp=hand<.44 ? sprig(book) : hand<.59 ? mark(book) : hand<.79 ? orbit(book) : counter(book)
-  const breadth=.58+.42*r(), rise=r(), stress=.56+.44*r(), spacing=.03+.17*r()
-  const cap=r()<.5, width=Array.from({length:64},()=>.65+.35*r())
+  const r=stream(book.pages[0].seed^0x299e)
+  const stamp=r()<.61 ? cell(book) : reed(book)
+  const breadth=.72+.27*r(), stack=r(), spacing=.03+.14*r(), rise=r()-.5
   function sign(id,x,y,size,color,opacity=1,ctx=c) {
     ctx.save();ctx.globalAlpha*=opacity
     stamp(ctx,id,x,y,size,color)
@@ -21,11 +17,17 @@ export function writing(c,book) {
     const name=book.vocabulary[id], units=[]
     let span=0
     for(let i=0;i<count;i++) {
-      const token=name[i]??((id+13*i)&63), outer=i===0 || i===count-1
-      const scale=outer ? 1 : Math.max(stress,size<80 ? .8 : 0)
-      const w=scale*Math.max(size<80 ? .69 : .48,width[token]*breadth)
-      const y=(cap ? -1 : 1)*(1-scale)*rise*.5
-      units.push({token,x:span+w/2,y,w,scale})
+      const token=name[i]??((id+13*i)&63)
+      // A suffix can sit below its root instead of taking up a new column.
+      const pair=i+1<count && (stack<.23 && i>0 || stack>.78 && i===0)
+      const scale=pair ? .48 : .91
+      const w=scale*breadth
+      const lift=pair ? -.26 : (i%2 ? rise : -rise)*.09
+      units.push({token,x:span+w/2,y:lift,w,scale})
+      if(pair) {
+        i++
+        units.push({token:name[i]??((id+13*i)&63),x:span+w/2,y:.26,w,scale})
+      }
       span+=w+(i+1<count ? spacing : 0)
     }
     const h=Math.min(size,limit/span)

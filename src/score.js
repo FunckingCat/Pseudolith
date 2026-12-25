@@ -19,11 +19,11 @@ export function compose(phrase) {
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const paper=color(0,54+int(39),90+int(8)), ink=color(174,49,9)
-  const dye=color(15+int(80),99,43+int(18))
-  const foil=color(-60-int(137),98,43+int(17))
+  const paper=color(0,25+int(35),6+int(9)), ink=color(165,65,95)
+  const dye=color(15+int(80),94,58+int(17))
+  const foil=color(-60-int(137),84,49+int(17))
   const count=24+int(25)
-  const {pages,vocabulary}=views(count,stream(key^0x75709))
+  const {pages,vocabulary}=congress(count,stream(key^0x29da))
   const rtl=r()<.45
   const stock=pigments(), tone=pigments()
   for (const page of pages) {
@@ -31,36 +31,53 @@ export function compose(phrase) {
     page.seed=seed
     for(const entry of page.articles) {
       entry.paragraphs=2+Math.floor(grow()*3)
-      entry.plate=Math.abs(entry.offset)<page.arc*.61 || entry.subject===page.links[0]
+      entry.plate=entry.shared.length===1 || grow()<.56 || entry.subject===page.links[0]
     }
   }
-  return {version:28,rtl,stock,tone,vocabulary,
+  return {version:29,rtl,stock,tone,vocabulary,
     pen,bend,spread,orbit,paper,ink,dye,foil,pages}
 }
 
-// A cycle of verses can close on itself or break at the end of a season.
-// Overlapping arcs share their refrains.
-function views(count,r) {
-  const turn=Math.PI*2, unit=turn/count
+// Two envoys can meet again under different terms. A mediator with no
+// private audiences only meets envoys with full delegations.
+function congress(count,r) {
   for(let trial=0;trial<128;trial++) {
-    const base=1.75+r()*.68
-    const pages=Array.from({length:count},(_,i)=>({angle:(i+r()*.71)*unit,arc:(base+r()*.87)*unit,links:[]}))
-    if(count<37 || r()<.46) {
-      for(const [i,p] of pages.entries()) {
-        p.angle=(p.angle+unit*4)*count/(count+8)
-        p.arc*=count/(count+8)
-        if(i===0 || i===count-1)p.arc=unit*4.85*count/(count+8)
+    const cast=[]
+    let ambassador=0,next=1,thin=false
+    while(cast.length<count) {
+      const remaining=count-cast.length, end=remaining===3
+      if(remaining<3)break
+      const visitors=end || !ambassador ? 3 : thin || remaining===6 || (remaining>6 && r()<.49) ? 2 : 0
+      thin=visitors===0
+      if(visitors) {
+        for(let i=0;i<visitors;i++) cast.push([ambassador,next])
+        next++
       }
+      if(!end) {
+        cast.push([ambassador,next])
+        ambassador=next++
+      }
+    }
+    if(cast.length!==count)continue
+    // Neighbouring embassies can exchange guests for one sitting.
+    for(let i=1;i<count-3;i++) {
+      if(cast[i-1][1]!==cast[i][1] || cast[i+2][1]!==cast[i+3][1] || r()<.44) continue
+      const guest=cast[i][1]
+      cast[i][1]=cast[i+2][1]
+      cast[i+2][1]=guest
     }
     const offset=Math.floor(count*r())
-    ;[pages[0],pages[offset]]=[pages[offset],pages[0]]
-    for (const [i,p] of pages.entries()) {
-      for (let j=i+1;j<count;j++) {
-        const q=pages[j],d=Math.abs(q.angle-p.angle)
-        if (Math.min(d,turn-d)>(p.arc+q.arc)/2)continue
-        p.links.push(j);q.links.push(i)
+    ;[cast[0],cast[offset]]=[cast[offset],cast[0]]
+    const pages=cast.map((pair,id)=>{
+      if(r()<.5) pair.reverse()
+      const articles=[]
+      for(const [subject,other] of cast.entries()) {
+        if(subject===id)continue
+        const shared=pair.filter(a=>other.includes(a))
+        if(shared.length) articles.push({subject,shared})
       }
-    }
+      return {cast:pair,articles,links:articles.map(a=>a.subject),use:Math.floor(7*r())}
+    })
     if(pages.some(p=>p.links.length<3 || p.links.length>6)) continue
     const seen=new Set([0]),dist=[0]
     for (const id of seen) for (const next of pages[id].links) {
@@ -69,16 +86,9 @@ function views(count,r) {
     }
     const depth=Math.max(...dist)
     if(seen.size!==count || depth<9 || depth>16) continue
-    for (const p of pages) {
-      p.articles=p.links.map(subject=>{
-        const d=pages[subject].angle-p.angle
-        return {subject,offset:Math.atan2(Math.sin(d),Math.cos(d))}
-      })
-      p.use=Math.floor(p.angle*7/turn)
-    }
     const vocabulary=Array.from({length:64},(_,i)=>{
       const word=[i], n=(i<count ? 3 : 1)+Math.floor(r()*3)
-      if(i<count) word.push(48+pages[i].use)
+      if(i<count) word.push(48+pages[i].cast[0]%16)
       while (word.length<n) {
         const mark=Math.floor(r()*64)
         if (!word.includes(mark)) word.push(mark)
@@ -87,5 +97,5 @@ function views(count,r) {
     })
     return {pages,vocabulary}
   }
-  throw Error('Could not link the sightlines')
+  throw Error('Could not cast the encounters')
 }
