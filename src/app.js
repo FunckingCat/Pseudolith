@@ -6,7 +6,8 @@ const form = document.querySelector('form')
 const field = document.querySelector('input')
 const main = document.querySelector('main')
 const frame = document.querySelector('iframe')
-const [random, generate, download, back] = document.querySelectorAll('button')
+const [random, generate] = form.querySelectorAll('button')
+const [nextRandom, download, back] = main.querySelectorAll('button')
 let pages, lastSeed
 
 function documents(seed) {
@@ -21,8 +22,9 @@ function documents(seed) {
 }
 
 function open(seed) {
-  generate.disabled = random.disabled = true
-  form.querySelector('output').value = ''
+  generate.disabled = random.disabled = nextRandom.disabled = true
+  const error = (main.hidden ? form : main).querySelector('output')
+  error.value = ''
   try {
     const next = documents(seed)
     frame.srcdoc = next['index.html'].replace(' src="work.js">',()=>`>${next['work.js']}`)
@@ -31,14 +33,14 @@ function open(seed) {
     main.hidden = false
     form.hidden = true
   } catch {
-    form.querySelector('output').value = 'Could not generate. Try another seed.'
+    error.value = 'Could not generate. Try another seed.'
     if (lastSeed) field.value = lastSeed
   } finally {
-    generate.disabled = random.disabled = false
+    generate.disabled = random.disabled = nextRandom.disabled = false
   }
 }
 
-random.onclick = () => open(crypto.randomUUID())
+random.onclick = nextRandom.onclick = () => open(crypto.randomUUID())
 form.onsubmit = event => {
   event.preventDefault()
   open(field.value || crypto.randomUUID())
