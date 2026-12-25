@@ -62,13 +62,13 @@ In `abyss`, two journal entries can cite each other only if their visits to a po
 
 The engine combines **16 printing techniques** from the first experiments with **19 ways to construct a publication**. That gives 304 pairings of rules, not 304 fixed sites.
 
-| Stage | What happens | Source |
-| :--- | :--- | :--- |
-| Compose | The seed selects a pairing. The publication builds its vocabulary, articles and links. | [Seed](src/base.js) · [Pairing](src/score.js) |
-| Cut | Letter strokes and their joints become printing surfaces. The print borrows names, colours and connections from the publication. | [Relief](src/relief.js) |
-| Bind | Cuts in the illustration expose the second print. Scroll and pointer movement shift it behind the page. | [Binding](src/bind.js) |
-| Read | A shared reader handles history, position and reduced motion. Each publication supplies its own transition. | [Reader](src/read.js) · [Woven transition](src/v33/reader.js) |
-| Export | The preview and ZIP use the same generated files. Only the selected pair ships with the work. | [Exporter](src/app.js) · [Build](scripts/build.js) |
+| Stage | What happens |
+| :--- | :--- |
+| Compose | The [seed](src/base.js) selects a [pairing](src/score.js). The publication builds its vocabulary, articles and links. |
+| Cut | Letter strokes and their joints become [printing surfaces](src/relief.js). The print borrows names, colours and connections from the publication. |
+| Bind | [Cuts in the illustration](src/bind.js) expose the second print. Scroll and pointer movement shift it behind the page. |
+| Read | A [shared reader](src/read.js) handles history, position and reduced motion. Each publication supplies its own transition, like [threads weaving together](src/v33/reader.js). |
+| Export | The [exporter](src/app.js) uses the same files for the preview and ZIP. Of all the modules in the [build](scripts/build.js), only the selected pair ships with the work. |
 
 ## Run locally
 
