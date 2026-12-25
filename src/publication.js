@@ -29,8 +29,8 @@ export function publication(book,id) {
   if(book.stock<.38) main.classList.add('spliced')
   if(book.tone>.52) main.classList.add('broad')
   const prose=book.bend>.62, fragments=!prose && book.spread<.49
-  if(prose) main.classList.add('prose')
-  if(fragments) main.classList.add('fragments')
+  if(prose) main.classList.add('excerpt')
+  if(fragments) main.classList.add('directory')
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -118,7 +118,7 @@ export function publication(book,id) {
   const lead=el('article','lead')
   const first=note(undefined,3)
   first.classList.add('opening')
-  const impression=example(double,id)
+  const impression=fragments ? null : example(double,id)
   // In running dictionaries example sentences are the index. The print
   // interrupts the sentence rather than occupying its own display column.
   if (prose) {
@@ -132,7 +132,9 @@ export function publication(book,id) {
     if(book.orbit<.45) lead.append(sample,head,first)
     else lead.append(head,sample,first)
   } else if (fragments) {
-    lead.append(head,index,first)
+    if (leading<.37) lead.append(index,head,first)
+    else if (print>.58) lead.append(first,head,index)
+    else lead.append(head,index,first)
   } else if (axial) lead.append(head,el('div','column',first,impression,index))
   else if (cut<.32) lead.append(index,head,impression,first)
   else if (cut<.61) lead.append(el('div','column',head,first),impression,index)
@@ -141,41 +143,52 @@ export function publication(book,id) {
   if (!prose && !fragments && !axial && cut>=.61) lead.classList.add('centre')
   main.append(lead)
 
+  // The headword fixes the reading convention. Each family chooses how
+  // to juxtapose its own examples, independently of the opening spread.
   const body=el('article','body'), families=new Map()
-  const concordance=book.pen<.3 && !prose && !fragments ? el('div','concordance') : null
-  for(const {subject,paragraphs,roots,plate} of page.articles) {
-    const title=el('h2','',link(subject,'entry',word(subject,248)))
-    const formula=el('div','formula',...roots.map(letter))
-    const paragraphsList=Array.from({length:paragraphs},()=>note(subject))
-    if(prose) {
-      const exampleText=paragraphsList[0]
-      exampleText.classList.add('citation')
-      exampleText.prepend(...formula.children)
-    }
-    if (plate && !(fragments && subject===double)) {
-      const image=example(subject,id)
-      if(concordance) concordance.append(image)
-      else paragraphsList.splice(Math.floor(local()*(paragraphs+1)),0,image)
-    }
-    const summary=el('summary','',word(48+book.pages[subject].use,84))
-    summary.setAttribute('aria-label','Read a usage example')
-    const details=el('details','',summary,note(id,3,subject,true))
-    const section=el('section','',title,...(prose?[]:[formula]),...paragraphsList,details)
-    if (fragments && subject===double) title.after(impression)
-    const place=book.vocabulary[subject].indexOf(roots[0])
-    if (place) section.classList.add('suffix')
-    if (roots.length===2) section.classList.add('twin')
-    section.style.setProperty('--indent',`${Math.round(4+local()*26)}%`)
-    section.style.setProperty('--depth',`${Math.round(19+local()*35)}vw`)
-    const key=prose || fragments ? subject : leading<.37 ? roots[0] : leading<.62 ? roots.length : subject
-    if(!families.has(key)) families.set(key,el('div','family'))
-    families.get(key).append(section)
+  const edit=stream(book.pages[0].seed^0xc00d), order=edit(), cadence=edit(), gather=edit()
+  for(const article of page.articles) {
+    const {roots,subject}=article
+    const suffix=book.vocabulary[subject][0]!==roots[0]
+    const key=order<.26 ? roots[0] : order<.5 ? roots.length : subject
+    if (!families.has(key)) families.set(key,[])
+    families.get(key).push({...article,suffix})
   }
-  for (const family of families.values()) {
-    if(family.childElementCount>1) family.classList.add('together')
-    else if (!prose && !fragments && inset>.36) family.classList.add('interlock')
+  for (const group of families.values()) {
+    const family=el('div','family'), prints=el('div','concordance')
+    const pair=group.length>1
+    const join=pair && cadence>.42
+    if(join) family.classList.add('together')
+    for (const {subject,paragraphs,roots,plate,suffix} of group) {
+      const title=el('h2','',link(subject,'entry',word(subject,248)))
+      const section=el('section','',title)
+      const words=Array.from({length:paragraphs},()=>note(subject))
+      const recipe=stream(book.pages[subject].seed^0xa472)
+      const rhythm=(cadence*.54+recipe()*.46+(suffix ? .21 : 0))%1
+      const layout=join ? 'parallel' : ['flowing','cutup','interlock','inset'][Math.floor(rhythm*4)]
+      section.classList.add(layout)
+      if(suffix) section.classList.add('suffix')
+      if(roots.length===2) section.classList.add('twin')
+      section.style.setProperty('--indent',`${Math.round(4+recipe()*26)}%`)
+      section.style.setProperty('--depth',`${Math.round(19+recipe()*35)}vw`)
+      const marks=roots.map(letter)
+      if(layout==='flowing' || recipe()<.35) {
+        words[0].classList.add('citation')
+        words[0].prepend(...marks)
+      } else section.append(el('div','formula',...marks))
+      if(plate) {
+        const image=example(subject,id)
+        if (gather<.37 && pair) prints.append(image)
+        else words.splice(Math.floor(recipe()*(paragraphs+1)),0,image)
+      }
+      const summary=el('summary','',word(48+book.pages[subject].use,84))
+      summary.setAttribute('aria-label','Read a usage example')
+      section.append(...words,el('details','',summary,note(id,3,subject,true)))
+      family.append(section)
+    }
+    if(prints.childElementCount && gather<.2) body.append(prints)
     body.append(family)
-    if(concordance && family.querySelector('.twin')) body.append(concordance)
+    if(prints.childElementCount && gather>=.2) body.append(prints)
   }
   main.append(body)
 

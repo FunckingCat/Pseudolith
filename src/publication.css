@@ -73,12 +73,12 @@ details .copy{margin-block:2em}
  .together .image{height:26vw}
  .together .copy{margin-inline:0}
  .together .suffix{margin-top:13vh}
- .interlock section{grid-template-columns:minmax(0,var(--ratio)) minmax(0,1fr);gap:4vw}
- .interlock section .copy{margin:0}
- .interlock .twin h2,.interlock .suffix figure{grid-column:1/-1}
+ section.interlock{grid-template-columns:minmax(0,var(--ratio)) minmax(0,1fr);gap:4vw}
+ .interlock .copy{margin:0}
+ .interlock.twin h2,.interlock.suffix figure{grid-column:1/-1}
  .interlock .formula{justify-self:start}
- .narrow .family:not(.together){margin-inline-end:var(--ratio)}
- .narrow .family:not(.together):nth-child(even){margin-inline:var(--ratio) 0}
+ .narrow .inset{margin-inline-end:var(--ratio)}
+ .narrow .inset.suffix{margin-inline:var(--ratio) 0}
 }
 @media(max-width:770px){
  .lead,.axial .lead,.lead.definitions,.column,.body,.family,section{display:flex;flex-direction:column;align-items:stretch;gap:6vh}
@@ -106,46 +106,40 @@ details .copy{margin-block:2em}
 .spliced .term:after{background:var(--dye)}
 @media(min-width:950px){
  .spliced .lead{gap:2vw}
+ .spliced section.flowing h2{float:inline-start;margin-inline-end:3vw;width:48%}
+ section.inset:not(.twin) .copy{margin-inline:var(--indent) 0}
+ section.inset.twin{margin-inline-start:var(--indent)}
  .spliced:not(.axial) .lead.definitions>.index{grid-column:1/-1;grid-row:auto}
  .spliced:not(.axial) .lead.definitions>.opening{grid-column:1/-1}
- .spliced .family:not(.together) section{display:flow-root}
- .spliced .family:not(.together) h2{float:inline-start;margin-inline-end:3vw;width:48%}
- .spliced .family:not(.together) .formula{display:none}
- .spliced .family:not(.together) figure{clear:both;margin:3vw 0}
- .spliced .family:not(.together) :is(.copy,details){margin:0 0 2em}
- .spliced .family:not(.together) .copy{display:block}
- .spliced .family:not(.together) .copy>*{display:inline-flex;margin-inline-end:var(--gap);vertical-align:middle}
  .broad:not(.axial) .lead.centre>.column{grid-column:1/-1;grid-row:3}
  .broad:not(.axial) .lead.centre figure{grid-column:1/-1}
  .broad .lead.centre .image{height:31vh}
 }
-.prose .lead,.fragments .lead{display:flex;flex-flow:column nowrap;align-items:stretch;gap:4vh;min-height:auto}
-.prose .headword,.fragments .headword{position:static;flex-flow:row wrap;align-items:center;justify-content:space-between}
-.prose .sample{font-size:clamp(28px,4.2vw,86px);gap:.16em .4em}
-.prose .inline{width:clamp(130px,30vw,460px);height:2.4em}
-.prose .citation{font-size:clamp(23px,2.7vw,58px)}
-.prose .citation .radical{font-size:2em}
-.fragments .headword{flex-direction:row-reverse}
-.fragments .opening{max-width:38em}
+.excerpt .lead,.directory .lead{display:flex;flex-flow:column nowrap;align-items:stretch;gap:4vh;min-height:auto}
+.excerpt .headword,.directory .headword{position:static;flex-flow:row wrap;align-items:center;justify-content:space-between}
+.excerpt .sample{font-size:clamp(28px,4.2vw,86px);gap:.16em .4em}
+.excerpt .inline{width:clamp(130px,30vw,460px);height:2.4em}
+.body .citation{font-size:clamp(23px,2.7vw,58px)}
+.body .citation .radical{font-size:2em}
+.directory .headword{flex-direction:row-reverse}
+.directory .opening{max-width:38em}
 @media(min-width:950px){
- .prose .body section{display:flow-root}
- .prose .body section>*+*{margin-block:2.6vw}
- .prose .body .copy{margin-inline:0;display:block}
- .prose .copy:not(.sample)>*{display:inline-flex;vertical-align:middle;margin-inline-end:var(--gap)}
- .prose .body section figure{float:inline-start;margin:0 0 2em;margin-inline-end:3vw;width:var(--ratio)}
- .prose .body section.suffix figure{float:inline-end;margin-inline:3vw 0}
- .prose .body .image:not(.inline){height:clamp(180px,23vw,48vh)}
- .prose section.twin h2{font-size:clamp(65px,12vw,220px)}
- .prose .body details{clear:both}
- .prose:not(.narrow) .family{margin-inline:0}
- .fragments .body .family{margin-inline:0}
- .fragments .body .family section{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5vh 1vw}
- .fragments section h2{grid-column:1/-1}
- .fragments section .formula{grid-column:span 3;align-self:start}
- .fragments section figure{grid-column:1/-1}
- .fragments .body section .copy{margin:0;grid-column:span 6}
- .fragments .body section .copy:nth-child(odd){grid-column:span 4}
- .fragments .body section .copy:nth-child(4n){grid-column:span 8}
- .fragments section details{grid-column:1/-1}
- .fragments .image{height:clamp(190px,24vw,50vh)}
+ .body section.flowing{display:flow-root}
+ .body section.flowing>*+*{margin-block:2.6vw}
+ section.flowing .copy{margin-inline:0;display:block}
+ section.flowing .copy>*{display:inline-flex;vertical-align:middle;margin-inline-end:var(--gap)}
+ .body section.flowing figure{float:inline-start;margin:0 0 2em;margin-inline-end:3vw;width:var(--ratio)}
+ .body section.flowing.suffix figure{float:inline-end;margin-inline:3vw 0}
+ section.flowing .image{height:clamp(180px,23vw,48vh)}
+ section.flowing.twin h2{font-size:clamp(65px,12vw,220px)}
+ section.flowing details{clear:both}
+ section.cutup{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5vh 1vw}
+ section.cutup h2{grid-column:1/-1}
+ section.cutup .formula{grid-column:span 3;align-self:start}
+ section.cutup figure{grid-column:1/-1}
+ section.cutup .copy{margin:0;grid-column:span 6}
+ section.cutup .copy:nth-child(odd){grid-column:span 4}
+ section.cutup .copy:nth-child(4n){grid-column:span 8}
+ section.cutup details{grid-column:1/-1}
+ section.cutup .image{height:clamp(190px,24vw,50vh)}
 }
