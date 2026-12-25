@@ -15,18 +15,15 @@ export function compose(phrase) {
   for (const byte of new TextEncoder().encode(phrase.normalize('NFC'))) key = Math.imul(key ^ byte, 16777619)
   const r = stream(key)
   const int = n => Math.floor(r()*n)
-  // Flax, outline, binding, facing, and two supplementary wefts.
-  const [paper,ink,dye,foil,light,dark]=[
-    ['#e1cfac','#32192a','#ae2034','#eca639','#f8eaca','#173969'],
-    ['#d8ceb6','#15243c','#143fa2','#e5562b','#fcf1d0','#148784'],
-    ['#c5b495','#251917','#772036','#fc7343','#ffe8b9','#47502c'],
-    ['#e5d7b4','#16353a','#006653','#ff9333','#fcf4da','#b22842'],
-    ['#342237','#ffe4b9','#ffa235','#e34156','#faf0cb','#196e78'],
-    ['#e8cfa3','#291725','#68104a','#d53729','#faecbd','#44788c'],
-    ['#172f3d','#fff0cf','#ecb757','#27b0a1','#f9dec3','#bb3537'],
-    ['#ce643c','#231c2d','#ffe296','#91c3c0','#fbecc7','#7f1a37'],
-    ['#dcdbcb','#19201e','#68292c','#bbca59','#fff9ec','#164641']
-  ][Math.floor(stream(key^0x33da)()*9)]
+  // House, headline, two clashing inks and the light/dark extremes for overprinting.
+  const [paper,ink,dye,foil,dark,light]=[
+    'dbff00 160831 ff2180 3920ff 160831 fff8df', 'ff3c0e 21006a fff538 00ffe5 200447 fff9e7',
+    '2400d9 ffe9f3 ff592c caff06 140729 fffde3', 'ff7cd2 29002b ee2600 d8ff14 200523 fffdeb',
+    '051d16 85ff02 ff40a8 ff5815 051d16 fffcd9', '00f5bb 291158 ff3300 ffec00 130328 fffaf2',
+    'fff7d4 180515 ff1858 3d19ff 180515 fff7d4', '9900f4 fff71b 00ffb2 ff4b22 1e003e fffce3',
+    'ffcb00 151332 fe0075 353dff 151332 fffced', '120e22 ff99ff d9ff00 ff3323 120e22 fffbe1',
+    'a2bcff 1e0a40 ff2c00 f9ff00 1e0a40 fffff1', 'ff0951 160527 64ffea fbea00 160527 fff6ea'
+  ][int(12)].split(' ').map(value=>'#'+value)
   const count=24+int(25)
   const {pages,vocabulary}=congress(count,stream(key^0x29da))
   const rtl=r()<.45
@@ -38,7 +35,7 @@ export function compose(phrase) {
       entry.plate=entry.shared.length===1 || grow()<.56 || entry.subject===page.links[0]
     }
   }
-  return {version:33,rtl,vocabulary,paper,ink,dye,foil,light,dark,pages}
+  return {version:34,rtl,vocabulary,paper,ink,dye,foil,dark,light,pages}
 }
 
 // Two envoys can meet again under different terms. A mediator with no
@@ -92,8 +89,7 @@ function congress(count,r) {
     const vocabulary=Array.from({length:64},(_,i)=>{
       const word=[i], n=(i<count ? 3 : 1)+Math.floor(r()*3)
       if(i<count) {
-        // Every crossing names both threads. Neighbours retain the shared
-        // mark even when the weft emerges on the opposite face.
+        // The names of linked pages share a mark for each common role.
         for(const thread of pages[i].cast) {
           const mark=48+thread%16
           if(!word.includes(mark))word.push(mark)

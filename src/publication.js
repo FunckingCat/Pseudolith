@@ -1,7 +1,7 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {linen,weave} from './loom.js'
+import {theatre} from './stage.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -11,36 +11,39 @@ function el(tag,cls,...contents) {
 }
 
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0x6931), local=stream(page.seed+187)
-  const main=el('main','cloth'), word=writing(book), shots=[]
-  main.dir=book.rtl?'rtl':'ltr'
-  if(book.dye.startsWith('#f') || book.dye.startsWith('#e')) main.classList.add('bright')
-  main.style.backgroundImage=linen(book)
-  const axis=r(), split=r(), gather=r(), cut=r(), weight=r(), column=r()
-  const upright=axis<.22 || axis>.74 && split<.5
-  const pad=1+r()*6
-  main.style.setProperty('--pad',`${pad}vw`)
-  main.style.setProperty('--size',`clamp(20px,${1.5+weight*1.35}vw,44px)`)
-  main.style.setProperty('--gap',`${.2+r()*.72}em`)
-  main.style.setProperty('--measure',`${.75+r()*.55}`)
-  main.style.setProperty('--linen',`${172+r()*110}px`)
-  function link(target,cls,content) {
-    const a=el('a',cls,content)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x341e), local=stream(page.seed+71)
+  const type=writing(book), stage=theatre(book,type), {word}=type, shows=[]
+  const {ink,paper,light,dark,dye,foil}=book
+  const main=el('main','festival')
+  function contrast(color) {
+    const [red,green,blue]=color.slice(1).match(/../g).map(s=>parseInt(s,16))
+    return .3*red+.59*green+.11*blue>122 ? dark : light
+  }
+  main.style.setProperty('--dark',dark);main.style.setProperty('--light',light)
+  const rail=r(), column=rail<.48, reverse=r()<.5
+  const placement=Math.floor(6*r()), depth=.18+r()*.19
+  const close=r(), scale=r(), meter=r(), chorus=r(), emphasis=r(), tilt=(r()-.5)*8
+  const width=18+rail*28, height=81+r()*28
+  const ticket=Math.floor(r()*5), inkTitle=emphasis<.47 || paper===light ? contrast(paper) : light
+  main.classList.add('ticket'+ticket)
+  main.style.setProperty('--echo',inkTitle===light ? dark : light)
+  main.style.setProperty('--rail',`${width}vw`)
+  main.style.setProperty('--opening',`${height}svh`)
+  main.style.setProperty('--text',`clamp(18px,${1.42+scale*1.14}vw,44px)`)
+  main.style.setProperty('--gap',`${.12+meter*.39}em`)
+  main.style.setProperty('--align',meter<.28?'center':book.rtl?'end':'start')
+  function link(target,cls,...content) {
+    const a=el('a',cls,...content)
     a.href=filename(target);a.dataset.target=target
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  function cloth(target,cls,subject=target) {
-    const image=el('canvas','weft')
-    shots.push({image,subject})
-    return link(target,`image ${cls}`,image)
-  }
-  let number=1
-  function note(target,limit,speaker,verse) {
+  function paragraph(target,voice,verse,limit) {
     const p=el('p','copy'),marked=new Set()
-    for (const token of passage(book,id,verse,target,speaker)) {
+    p.dir=book.rtl ? 'rtl' : 'ltr'
+    for (const token of passage(book,id,verse,target,voice)) {
       const address=token.id, mention=page.links.includes(address) && !marked.has(address) && marked.size<2
-      const text=word(address,52,mention?book.dye:book.ink)
+      const text=word(address,72,mention ? paper : ink)
       p.append(mention ? link(address,'name',text) : el('span','term',text))
       if (mention) marked.add(address)
       if (token.stop) {
@@ -50,9 +53,40 @@ export function publication(book,id) {
     }
     return p
   }
-  if(id) main.append(link(page.parent,'back',word(page.parent,72)))
-  const probes=['Read the face','Unpick the reverse'].map((name,i)=>{
-    const button=el('button','probe',word(55+page.cast[i]%9,76))
+  function play(subject,lead=false) {
+    const canvas=el('canvas','players')
+    const image=link(subject,'image',canvas)
+    const shot={canvas,draw:stage(lead?id:subject),image}
+    shows.push(shot)
+    if(lead) {
+      // On the front stage the beasts spell the name of the current play;
+      // the cast's next booking follows the selected soloist.
+      const edge=placement%4
+      const title=word(id,400,inkTitle)
+      if(edge%2===0) {
+        const vertical=el('canvas','word down');vertical.width=title.height;vertical.height=title.width
+        const c=vertical.getContext('2d');c.translate(vertical.width,0);c.rotate(Math.PI/2);c.drawImage(title,0,0)
+        shot.title=el('h1','',vertical)
+      } else shot.title=el('h1','',title)
+      image.style.setProperty('--depth',`${depth*100}%`)
+      image.style.setProperty('--tilt',`${tilt}deg`)
+      image.classList.add('marquee','edge'+edge)
+      if(placement>3)image.classList.add('offset')
+      image.append(shot.title)
+      shot.edge=edge
+    }
+    return image
+  }
+  const line=el('div','line')
+  const probes=['Lead the procession','Turn the company around'].map((name,i)=>{
+    const role=48+page.cast[i]%16
+    const label=el('canvas','word')
+    label.width=label.height=122
+    const c=label.getContext('2d')
+    c.translate(11,11)
+    type.sign(c,role,dark,5)
+    type.sign(c,role,light)
+    const button=el('button','probe',label)
     button.setAttribute('aria-label',name)
     button.onclick=()=>{
       select(i)
@@ -60,147 +94,89 @@ export function publication(book,id) {
     }
     return button
   })
-  const modes=el('div','modes',...probes), line=el('div','line')
-  const title=el('h1',upright?'upright':'',word(id,300,book.ink,upright))
-  const lead=el('article','lead')
-  const subject=page.links[Math.floor(local()*page.links.length)]
-  const panel=cloth(subject,'field',id)
-  const caption=el('div','caption',line,modes)
-  lead.style.setProperty('--part',`${22+split*21}%`)
-  lead.style.setProperty('--depth',`${64+local()*27}svh`)
-  lead.style.setProperty('--initial',`${7+cut*11}vw`)
-  if(axis>.74 && split<.5) {
-    lead.classList.add('selvedge')
-    const echoes=el('div','echoes')
-    for(const entry of page.articles) echoes.append(link(entry.subject,'name',word(entry.subject,105,book.dye)))
-    lead.append(title,echoes,panel,caption)
-  } else if(upright) {
-    lead.classList.add('warp')
-    lead.append(title,panel,caption)
-  } else if(axis<.42) {
-    lead.classList.add('frieze')
-    lead.append(title,modes,panel,line)
-  } else if(axis<.57 && gather>.43) {
-    lead.classList.add('exchange')
-    const other=page.links[(page.links.indexOf(subject)+1)%page.links.length]
-    lead.append(title,panel,cloth(other,'field'),caption)
-  } else if(axis<.74) {
-    lead.classList.add('fold')
-    const first=el('div','opening',title,caption)
-    if(column<.5) lead.append(first,panel)
-    else lead.append(panel,first)
-    lead.style.gridTemplateColumns=column<.5?'var(--part) 1fr':'1fr var(--part)'
-  } else {
-    lead.classList.add('slit')
-    const other=page.links[(page.links.indexOf(subject)+1)%page.links.length]
-    lead.append(panel,el('div','opening',title,caption),cloth(other,'field'))
-    lead.style.gridTemplateColumns=`${16+local()*22}% var(--part) 1fr`
-  }
+  const stageLink=play(page.links[0],true)
+  const call=ticket===2 ? el('div','call',probes[0],line,probes[1]) : el('div','call',el('div','duet',...probes),line)
+  const lead=el('article','lead',stageLink,call)
+  if(column)lead.classList.add('column')
+  if(reverse)lead.classList.add('reverse')
+  if(close>.5)call.classList.add('invert')
+  if(id) main.append(link(page.parent,'back',word(page.parent,112,paper)))
   main.append(lead)
 
-  // Each witness contributes a strip. Some hands keep their testimonies in
-  // parallel from top to bottom, others splice them across one common warp.
-  const body=el('article','body'), lanes=[], accounts=[]
-  const count=gather<.45?1:gather<.79?2:3
-  for(let i=0;i<count;i++) lanes.push(el('div','strip'))
-  body.style.gridTemplateColumns=lanes.map((_,i)=>`${i===0?1: .6+column*.95}fr`).join(' ')
-  for(const [i,{subject,shared,plate,paragraphs}] of page.articles.entries()) {
-    const lane=lanes[i%count], down=count===1 && cut<.28
-    const section=el('section','')
-    const theme=(cut+local()*(.13+split*.64))%1
-    const heading=el('h2',down?'upright':'',link(subject,'name',word(subject,176,book.dye,down)))
-    const lines=Array.from({length:paragraphs},(_,j)=>{
-      const verse=number++, front=note(subject,Infinity,shared[j%shared.length],verse)
-      accounts.push({front,subject,verse,voice:page.cast.find(v=>v!==shared[j%shared.length])})
-      return front
-    })
-    const copy=el('div','testimony',...lines)
-    const figure=el('figure','',cloth(subject,'fragment'),
-      el('figcaption','',word(subject,78),...shared.map(v=>word(55+v%9,60))))
-    figure.style.setProperty('--height',`${Math.round(27+local()*57)}svh`)
-    section.style.setProperty('--indent',`${Math.round(local()*18)}%`)
-    section.style.setProperty('--share',`${Math.round(31+local()*31)}%`)
-    section.style.setProperty('--heading',`${4+column*5+local()*4}vw`)
-    if(down) {
-      section.className='border'
-      section.append(heading,copy)
-      if(plate) copy.insertBefore(figure,lines[local()<.6?0:1])
-    } else if(theme<.32) {
-      section.className='insert'
-      section.append(heading,copy)
-      if(plate) copy.insertBefore(figure,lines[Math.floor(local()*paragraphs)])
-    } else if(theme<.67) {
-      section.className='overcast'
-      const facing=el('div','facing',heading)
-      if(plate) facing.append(figure)
-      if(local()<.5) section.append(facing,copy)
-      else section.append(copy,facing)
-    } else {
-      section.className='course'
-      section.append(heading)
-      if(plate) section.append(figure)
-      section.append(copy)
+  // A bill can group several scenes on a common floor or give a soloist
+  // the entire street. A shared role can pull the illustration out into
+  // the interval between two groups instead of keeping it with its speech.
+  const body=el('article','body'), acts=[]
+  const deck=page.articles.slice()
+  if(book.rtl)deck.reverse()
+  let verse=4
+  while(deck.length) {
+    const rooms=Math.min(deck.length-(body.childElementCount ? 0 : 1),1+Math.floor(local()*(1+chorus*2.7)))
+    const floor=el('div','floor'), intervals=[]
+    const tracks=[]
+    for(const entry of deck.splice(0,rooms)) {
+      const {subject,shared,plate,paragraphs}=entry
+      const wide=local(), split=29+Math.floor(local()*34)
+      const act=el('section','act'), layout=el('div','number')
+      const accent=[dark,foil,dye,ink][(subject+Math.floor(emphasis*4))%4]
+      const face=accent===ink ? paper : contrast(accent)
+      const heading=el('h2','',link(subject,'headline',word(subject,288,face)))
+      heading.style.setProperty('--band',accent)
+      heading.style.setProperty('--pitch',`${8+wide*15}vw`)
+      const words=el('div','speech')
+      for(let j=0;j<paragraphs;j++) words.append(paragraph(subject,shared[j%shared.length],verse++,2+Math.floor(meter*3)))
+      if(meter>.69)words.classList.add('stagger')
+      const format=(Math.floor(close*5)+Math.floor(local()*3)+entry.shared.length)%5
+      if(plate) {
+        const note=el('figcaption','',word(subject,110,ink),...shared.map(v=>word(55+v%9,84,ink)))
+        const figure=el('figure','',play(subject),note)
+        figure.style.setProperty('--show',`${33+Math.floor(local()*49)}svh`)
+        if(emphasis<.26 && rooms>1) intervals.push(figure)
+        else layout.append(figure)
+      }
+      if(!layout.childElementCount) layout.classList.add('recital')
+      layout.classList.add('plan'+format)
+      layout.style.setProperty('--split',`${split}%`)
+      layout.style.setProperty('--turn',`${tilt*(subject%2?1:-1)}deg`)
+      layout.append(heading,words);act.append(layout)
+      tracks.push(`${1+wide*1.6}fr`)
+      acts.push({act,shared});floor.append(act)
     }
-    lane.append(section)
+    floor.style.gridTemplateColumns=tracks.join(' ')
+    body.append(floor,...intervals)
   }
-  body.append(...lanes)
   main.append(body)
-  let change=-Infinity
+  let changed=0
   function select(side) {
     if(Number(main.dataset.side)===side)return
-    change=main.isConnected?performance.now():-Infinity
-    if(main.dataset.side!==undefined) for(const entry of accounts) {
-      entry.back??=note(entry.subject,Infinity,entry.voice,entry.verse+100)
-      if(side) entry.front.replaceWith(entry.back)
-      else entry.back.replaceWith(entry.front)
-    }
+    const voice=page.cast[side]
+    const next=page.links.filter(j=>book.pages[j].cast.includes(voice))
+    const target=next[side ? next.length-1 : 0]
+    stageLink.href=filename(target);stageLink.dataset.target=target
+    stageLink.setAttribute('aria-label',`Page ${target}`)
+    if(main.isConnected)changed=performance.now()/1000
     main.dataset.side=side
     probes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===side)))
-    const strain=page.cast[side], peers=page.links.filter(j=>book.pages[j].cast.includes(strain))
-    const relative=peers[side?peers.length-1:0]
-    line.replaceChildren(note(relative,1,strain,side))
+    line.replaceChildren(paragraph(target,voice,side,1))
+    for(const {act,shared} of acts) {
+      act.classList.toggle('solo',shared.includes(voice))
+      if(chorus>.55)act.style.order=shared.includes(voice) ? 0 : 1
+    }
   }
   function paint(time,mouse) {
-    const reverse=main.dataset.side==='1'
-    const progress=time?Math.min(1,(time*1000-change)/650):1
-    for(const shot of shots) {
-      const {image,subject}=shot, box=image.getBoundingClientRect()
+    const progress=!time || !changed ? 1 : Math.min(1,Math.max(0,(time-changed)/.68))
+    const k=(1-Math.cos(progress*Math.PI))*.5
+    const mime=main.dataset.side==='1'? k:1-k
+    for(const {canvas,image,draw,edge,title} of shows) {
+      const box=canvas.getBoundingClientRect()
       if(!box.width || box.bottom<0 || box.top>=innerHeight) continue
-      const w=Math.round(box.width),h=Math.round(box.height)
-      if(!shot.faces || image.width!==w || image.height!==h) {
-        image.width=w;image.height=h;shot.faces=[]
-      }
-      const face=side=>shot.faces[+side]??=weave(book,subject,w,h,side)
-      const c=image.getContext('2d'), cloth=face(reverse)
-      const hover=time && mouse[0]>=-.5 && image.parentElement.matches(':hover')
-      const point=hover?(mouse[0]+.5)*innerWidth-box.left:-1000
-      if(!hover && progress===1 && shot.last===cloth) {
-        if(time && box.bottom>0 && box.top+h*.79<innerHeight) {
-          // Tension fades below the last course. Only the free ends sway.
-          const hem=Math.round(h*.79), pull=.75*Math.sin(time*1.6+subject)+mouse[0]*.15
-          c.clearRect(0,hem,w,h-hem)
-          for(let y=hem;y<h;y+=5) {
-            const drift=(pull+Math.sin(y*.04+time))*(y-hem)**2/(h*h)*38
-            c.drawImage(cloth,0,y,w,5,drift,y,w,5)
-          }
-        }
-        continue
-      }
-      c.clearRect(0,0,w,h)
-      shot.last=progress===1 && !hover?cloth:null
-      // Pull successive bundles aside, exposing the long floats below.
-      if(shot.last) c.drawImage(cloth,0,0)
-      else {
-        c.drawImage(face(!reverse),0,0)
-        for(let x=0;x<w;x+=5) {
-          const slack=Math.max(0,1-Math.abs(x-point)/92)
-          const edge=Math.max(0,Math.min(1,progress*1.45-.29*x/w-.15*Math.sin(x*17)))
-          const pull=Math.round(slack*slack*(48+16*Math.sin(x*8+time*3)))
-          const length=Math.max(0,Math.round(h*edge)-pull)
-          c.clearRect(x,0,5,length)
-          if(length) c.drawImage(cloth,x,pull,5,length,x,0,5,length)
-        }
-      }
+      const ratio=Math.min(devicePixelRatio,1920/Math.max(box.width,box.height))
+      const w=Math.round(box.width*ratio),h=Math.round(box.height*ratio)
+      if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
+      const inset=[0,0,0,0]
+      if(title)inset[edge]=depth*(placement>3?.47:.79)
+      const active=image.matches(':hover,:focus-visible') || progress<1
+      draw(canvas.getContext('2d'),w,h,time,mouse,(innerHeight-box.top-box.bottom)/(innerHeight+box.height),mime,active,inset)
     }
   }
   select(0)
