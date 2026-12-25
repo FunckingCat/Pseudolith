@@ -165,11 +165,5 @@ export function writing(c,book) {
     if(color) ink(ctx,mark,x,y,w,h,color)
     return w
   }
-  function trace(id) {
-    const {line}=run(id,vocabulary[id&63].length)
-    const xs=line.map(p=>p[0]), ys=line.map(p=>p[1])
-    const x0=min(...xs), dx=max(...xs)-x0, y0=min(...ys), dy=max(...ys)-y0
-    return line.map(([x,y])=>[(x-x0)/dx,(y-y0)/dy])
-  }
-  return {sign,word,trace}
+  return {sign,word}
 }

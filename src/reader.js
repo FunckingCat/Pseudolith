@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],angle) {
+function show(id,position=0,next=publication(book,id),notes=[],peer=false) {
   turn?.cancel()
   turn=null
   current=next
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  if (angle!==undefined) current.control.value=angle
+  current.select(Number(peer))
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,41 +33,40 @@ function show(id,position=0,next=publication(book,id),notes=[],angle) {
   draw()
 }
 
-// A travelling highlight reads the next inscription from one edge. The
-// angle chosen on the source plate determines the cut.
-function expose(link,next,seed) {
-  const rect=link.getBoundingClientRect()
+// Successive strips catch the new viewpoint at different times. Both
+// imprints stay on one surface; no duplicate DOM or speculative network.
+function develop(link,next,seed) {
+  const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
+  const n=6+seed%11, vertical=seed%2===0
+  const origin=vertical ? (box.left+box.width/2)/innerWidth : (box.top+box.height/2)/innerHeight
   const timing={duration:600,easing:'cubic-bezier(.36,.03,.24,1)'}
-  const horizontal=seed%2===0
-  const slant=(current.control.valueAsNumber/1000-.5)*68
-  const opening=(lo,hi,tilt)=>{
-    const points=[[lo,0],[hi,0],[hi+tilt,100],[lo+tilt,100]]
-    return 'polygon('+points.map(([x,y])=>horizontal ? `${x}% ${y}%` : `${y}% ${x}%`).join(',')+')'
+  const mask=t=>{
+    const list=[]
+    for(let i=0;i<n;i++) {
+      const q=Math.max(0,Math.min(1,2.4*t-1.3*Math.abs((i+.5)/n-origin)))
+      const a=i/n,b=(i+q)/n
+      for (const [x,y] of [[a,0],[a,1],[b,1],[b,0]]) list.push(vertical ? `${100*x}% ${100*y}%` : `${100*y}% ${100*x}%`)
+    }
+    return `polygon(${list.join(',')})`
   }
-  const origin=horizontal ? (rect.left+rect.width/2)/innerWidth*100 : (rect.top+rect.height/2)/innerHeight*100
-  const plate=next.main.querySelector('.engraving')
-  plate.animate([{transform:'scale(2.1)',filter:'contrast(2) brightness(2)'},
-    {transform:'scale(1.02)',filter:'contrast(.86)',offset:.81},{transform:'none',filter:'none'}],timing)
-  const title=next.main.querySelector('h1 .word')
-  title.animate([{filter:'blur(8px)',opacity:0},
-    {filter:'blur(0px)',opacity:1,offset:.87},{filter:'none',opacity:1}],timing)
-  return layer.animate([{clipPath:opening(origin,origin,0)},
-    {clipPath:opening(origin-20,origin+20,slant),offset:.39},
-    {clipPath:opening(-10,110,0),offset:.95},{clipPath:opening(-10,110,0)}],timing)
+  const stages=Array.from({length:11},(_,i)=>({clipPath:mask(i/10)}))
+  next.main.querySelector('.stereogram').animate([{transform:'scale(1.3)',filter:'contrast(3) saturate(.1)'},
+    {transform:'none',filter:'none'}],timing)
+  return layer.animate(stages,timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),angle:current.control.value},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),peer:current.main.classList.contains('other')},'')
   if (!reduced.matches) {
-    turn=expose(link,next,book.pages[target].seed)
+    turn=develop(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -85,12 +84,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.angle)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.peer)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.control.value)
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.main.classList.contains('other'))
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {
@@ -98,7 +97,7 @@ onpointermove=event=>{
     redraw()
   }
 }
-for(const event of ['pointerover','pointerout','focusin','focusout','input']) document.addEventListener(event,redraw)
+for(const event of ['pointerover','pointerout','focusin','focusout','change']) document.addEventListener(event,redraw)
 onpointerleave=()=>{ mouse=[0,0];redraw() }
 onresize=onscroll=redraw
 show(Number(document.body.dataset.page))

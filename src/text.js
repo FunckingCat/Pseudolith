@@ -51,10 +51,10 @@ export function passage(book,id,paragraph,topic) {
   let S=id
   for (let i=0;i<required || tokens.length<goal;i++) {
     const N=names[i%names.length], work=pages[N]
-    const Q=work.parent!==S && work.parent!==undefined ? work.parent : work.links[Math.floor(r()*work.links.length)]
-    const kin=N===id ? 0 : N===page.parent ? 1 : work.parent===id ? 2 : work.district===page.district ? 3 : 4
+    const Q=work.witness!==S ? work.witness : work.links[Math.floor(r()*work.links.length)]
+    const kin=N===id ? 0 : N===page.parent ? 1 : work.parent===id ? 2 : work.event===page.event ? 3 : 4
     const words={N,V:48+work.use,S,Q,A:48+pages[Q].use,
-      m:particle(kin),e:particle(5),p:particle(6),q:particle(Q===work.parent ? 7 : 8)}
+      m:particle(kin),e:particle(5),p:particle(6),q:particle(Q===work.witness ? 7 : 8)}
     // Weighted draw without replacement of syntactic shapes, not words.
     let total=0, choice
     for (const form of patterns) {

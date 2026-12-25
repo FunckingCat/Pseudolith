@@ -147,14 +147,17 @@ async function isolatedHistory(page) {
   const seed='6b0540c1cb3a'
   const first=await generate(page,seed)
   const {pages}=compose(seed)
-  const paths=[[]]
-  for (const [id,work] of pages.entries()) {
-    if (!id) continue
-    paths.push([...paths[work.parent],id])
-    if (paths[id].length===6) break
+  const paths=[[0]]
+  const visited=new Set([0])
+  for (const path of paths) {
+    if (path.length===7) break
+    for (const id of pages[path.at(-1)].links) if (!visited.has(id)) {
+      paths.push([...path,id]);visited.add(id)
+    }
   }
-  assert.equal(paths.at(-1).length,6)
-  for (const id of paths.at(-1)) {
+  const six=paths.find(p=>p.length===7)
+  assert(six)
+  for (const id of six.slice(1)) {
     await first.locator(`a[href="${filename(id)}"]`).first().click()
     await first.locator(`body[data-page="${id}"]`).waitFor()
   }
@@ -202,7 +205,7 @@ async function checkTargets(frame) {
 async function artwork(page, id) {
   await page.locator(`body[data-page="${id}"] canvas`).first().waitFor()
   assert.equal(await text(page), '')
-  assert.equal(await page.locator('header, iframe, form, button').count(), 0)
+  assert.equal(await page.locator('header, iframe, form, button:not(.reverse)').count(), 0)
   assert.equal(await page.locator('a:not([href])').count(), 0)
   await link(page).waitFor()
   await checkTargets(page)
@@ -228,6 +231,10 @@ async function routes(page, url, names, id) {
     await artwork(page, name === 'index.html' ? '0' : name.slice(1, -5))
     const links = await page.locator('a').evaluateAll(nodes=>[...new Set(nodes.map(a=>a.getAttribute('href')))])
     assert(links.length>=3 && links.length<=6, `Wrong number of destinations on ${name}`)
+    await page.locator('button.reverse').evaluate(button=>button.click())
+    await checkTargets(page)
+    const other=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))
+    assert.deepEqual(new Set(other),new Set(links),'A changed viewpoint broke the citations')
     for (const target of links) {
       assert(names.includes(target), `${name} -> ${target}`)
       if (!reachable.has(target)) distance.set(target,distance.get(name)+1)
@@ -288,16 +295,14 @@ async function exported(files, id, viewport) {
         visit(url + 'sample/', phone, async page => {
           await artwork(page, '0')
           const shot = await page.screenshot()
-          const plate=page.locator('.engraving')
-          await plate.scrollIntoViewIfNeeded()
-          const waitForPaint=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
-          await waitForPaint()
-          const box=await plate.boundingBox()
-          const before=await plate.evaluate(c=>c.toDataURL())
-          await page.touchscreen.tap(box.x+box.width*.12,box.y+box.height*.55)
-          await waitForPaint()
-          assert(Math.abs(Number(await page.locator('input.incidence').inputValue())-120)<8)
-          assert(before!==await plate.evaluate(c=>c.toDataURL()),'Lighting was frozen on touch')
+          const swap=page.locator('button.reverse')
+          const testimony=page.locator('.account')
+          const before=await testimony.screenshot()
+          await swap.tap()
+          assert.equal(await swap.getAttribute('aria-pressed'),'true')
+          assert(!before.equals(await testimony.screenshot()),'The second account repeated the first')
+          await swap.tap()
+          assert.equal(await swap.getAttribute('aria-pressed'),'false')
           const crossref = page.locator('p a').first()
           const chapter = await crossref.getAttribute('href')
           await crossref.tap()
@@ -356,12 +361,14 @@ async function sample(page, seed) {
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
   await checkTargets(frame)
-  const rule=frame.locator('input.incidence')
-  const old=Number(await rule.inputValue())
-  await rule.press('ArrowRight')
-  const angle=await rule.inputValue()
-  assert.equal(Number(angle),old+1,'The illumination control did not respond')
-  assert.equal(await current(frame),'0','Inspecting a surface changed the page')
+  const swap=frame.locator('button.reverse')
+  await swap.press('Enter')
+  assert.equal(await swap.getAttribute('aria-pressed'),'true')
+  assert(await swap.evaluate(node=>document.activeElement===node),'Changing view lost keyboard focus')
+  assert.equal(await current(frame),'0','Comparing accounts changed the page')
+  const views=await frame.locator('.negative').evaluateAll(nodes=>nodes.map(c=>c.toDataURL()))
+  assert.equal(views.length,2)
+  assert.notEqual(views[0],views[1],'Both viewpoints use the same picture')
   const gloss=frame.locator('details').first()
   if (await gloss.count()) {
     await gloss.locator('summary').click()
@@ -422,7 +429,7 @@ async function sample(page, seed) {
   await frame.locator('body[data-page="0"] a').first().waitFor()
   assert.equal(await scroll(),before,'Back did not restore the reading position')
   if (await gloss.count()) assert(await gloss.locator('p').isVisible(),'Back lost the open annotation')
-  assert.equal(await rule.inputValue(),angle,'Back lost the selected angle')
+  assert.equal(await swap.getAttribute('aria-pressed'),'true','Back lost the second account')
   await page.evaluate(() => history.forward())
   await frame.locator(`body[data-page="${id}"] a`).first().waitFor()
   await button(page, 'Go Back').click()
