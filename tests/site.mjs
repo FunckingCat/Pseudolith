@@ -193,6 +193,7 @@ async function replay(page) {
 async function checkTargets(frame) {
   const usable = await frame.locator('a,input,summary').evaluateAll(nodes => {
     const boxes = nodes.map(a => a.getBoundingClientRect())
+    if ([...document.querySelectorAll('h2')].some(title=>title.offsetWidth<44)) return false
     const height=document.body.scrollHeight
     return height>innerHeight*2 && !document.querySelector('nav,[data-fork],[data-last-stop]') &&
       nodes.every(a=>a.hasAttribute('aria-label') && ['relative','static'].includes(getComputedStyle(a).position)) &&

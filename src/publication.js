@@ -4,6 +4,7 @@ import {writing} from './script.js'
 import {glass} from './glass.js'
 import {silk} from './silk.js'
 import {shoal} from './shoal.js'
+import {exposures,gathering} from './exposures.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -84,14 +85,27 @@ export function publication(book,id) {
   const lead=el('article','lead')
   const invitation=el('div','cover',title,partner)
   const report=note(undefined,2)
+  const method=stream(book.pages[0].seed^0x2555)()
+  const interval=method<.27, gatheringMode=method>=.27 && method<.52
   const neighbors=el('div','company')
   for(const {subject,overlap} of page.articles) if (subject!==near) {
     const a=link(subject,'relative',word(subject,84))
-    if(book.tone>.52 && overlap>.5) a.prepend(specimen(subject))
-    if (sweep>.73 && overlap>.44) neighbors.append(el('div','entry',a,note(subject,1)))
+    if(!gatheringMode && book.tone>.52 && overlap>.5) a.prepend(specimen(subject))
+    if (!gatheringMode && sweep>.73 && overlap>.44) neighbors.append(el('div','entry',a,note(subject,1)))
     else neighbors.append(a)
   }
-  if(book.orbit>.66) {
+  if(interval) {
+    main.classList.add('interval')
+    lens.setAttribute('aria-label','Advance the motion study')
+    field.prepend(scale)
+    lead.append(invitation,field,el('div','excerpt',report,neighbors))
+  } else if (gatheringMode) {
+    main.classList.add('encounter')
+    lens.setAttribute('aria-label','Observe the company at this moment')
+    if (book.stock<.35) lead.append(invitation,field,neighbors,report)
+    else if (book.spread<.32) lead.append(report,neighbors,field,invitation)
+    else lead.append(neighbors,field,invitation,report)
+  } else if(book.orbit>.66 && !axial) {
     lead.classList.add('notebook')
     const group=el('div','observations',invitation,report)
     for(const entry of [...neighbors.children]) {
@@ -140,7 +154,10 @@ export function publication(book,id) {
         else texts.splice(Math.floor(local()*(texts.length+1)),0,figure)
       }
       section.style.setProperty('--side',`${Math.round(Math.min(1,overlap/2)*37)}%`)
-      if (gaps>.68 && local()>.2) section.classList.add('shelf')
+      const layout=stream(book.pages[subject].seed^0x178)()
+      if (layout<.25) section.classList.add('dispatch')
+      else if (layout<.48) section.classList.add('margin')
+      else if (gaps>.68 && local()>.2) section.classList.add('shelf')
       else if(chorus<.36 || local()<.27) section.classList.add('curl')
       section.append(...texts,el('details','',summary,note(subject,3,true)))
       watch.append(section)
@@ -161,9 +178,17 @@ export function publication(book,id) {
   }
   sight.onpointerdown=e=>{sight.setPointerCapture(e.pointerId);focusAt(e)}
   sight.onpointermove=e=>{if(sight.hasPointerCapture(e.pointerId)) focusAt(e)}
-  let school
+  let school,study,previous
   function paint(time,mouse) {
     const focal=lens.valueAsNumber/100
+    if (gatheringMode && previous!==focal) {
+      previous=focal
+      const instant=page.arrive+focal*(page.depart-page.arrive)
+      for(const link of lead.querySelectorAll('a')) {
+        const peer=book.pages[link.dataset.target]
+        link.classList.toggle('present',peer.arrive<=instant && instant<=peer.depart)
+      }
+    }
     for (const surface of surfaces) {
       const {canvas,subject,primary}=surface
       const rect=canvas.getBoundingClientRect()
@@ -181,6 +206,11 @@ export function publication(book,id) {
       ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
       ctx.clearRect(0,0,w,h)
       const cursor=active ? [mouse[0],mouse[1]+drift*.24] : [0,0]
+      if (primary && (interval || gatheringMode)) {
+        study??=(interval ? exposures : gathering)(book,id,render)
+        study(ctx,w,h,active ? time : 0,cursor,focus)
+        continue
+      }
       if (primary && book.stock>.34) {
         school??=shoal(book,id,render)
         school(ctx,w,h,active ? time : 0,cursor,focus)

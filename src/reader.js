@@ -47,6 +47,17 @@ function dive(link,next,seed) {
   const target=next.main.querySelector('.habitat')
   const portrait=target.getBoundingClientRect()
   const dx=x-portrait.left-portrait.width/2, dy=y-portrait.top-portrait.height/2
+  if (next.main.classList.contains('interval')) {
+    const strip=next.main.querySelector('.field')
+    strip.animate([{transform:`translateX(${x<innerWidth*.5 ? -80 : 80}vw)`},{transform:'none'}],timing)
+    return layer.animate([{clipPath:`inset(${y}px 0 ${innerHeight-y}px)`},
+      {clipPath:'inset(0 0 0)',offset:.95},{clipPath:'inset(0 0 0)'}],timing)
+  }
+  if (next.main.classList.contains('encounter')) {
+    const radial=r=>`circle(${r}vmax at ${x}px ${y}px)`
+    target.animate([{transform:'scale(3)',filter:'blur(8px)'},{transform:'none',filter:'none'}],timing)
+    return layer.animate([{clipPath:radial(0)},{clipPath:radial(150)}],timing)
+  }
   target.animate([{transform:`translate(${dx}px,${dy}px) scale(.43)`},
     {transform:`rotate(${seed%29-14}deg) scale(1.16)`,offset:.63},
     {transform:'none'}],timing)
