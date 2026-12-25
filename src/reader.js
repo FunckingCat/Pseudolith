@@ -29,28 +29,26 @@ function show(id,position=0,next=publication(book,id),side=0) {
   draw()
 }
 
-// The clicked word is thrown onto the boards, then the curtain opens
-// along the direction of print. The new name has landed before the cut.
+// The selected view opens along its horizon. The foreground falls past
+// the reader while the distant plate and its inscription come into focus.
 function cut(link,next) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
-  next.paint(performance.now()/1000,mouse)
-  const x=box.left+box.width/2,y=box.top+box.height/2
-  const title=next.main.querySelector('h1'), dest=title.getBoundingClientRect()
-  const dx=x-dest.left-dest.width/2,dy=y-dest.top-dest.height/2
-  const wide=dest.width>dest.height
-  const entrance=wide ? `inset(${y}px 0 ${innerHeight-y}px 0)` : `inset(0 ${innerWidth-x}px 0 ${x}px)`
-  const direction=book.rtl ? -1 : 1
-  const timing={duration:600,easing:'cubic-bezier(.5,0,.2,1)'}
-  title.animate([
-    {translate:`${dx}px ${dy}px`,scale:'.19',rotate:`${direction*105}deg`},
-    {translate:`${dx*.18}px ${dy*.18}px`,scale:'1.2',rotate:`${direction*-8}deg`,offset:.56},
-    {translate:'0px 0px',scale:'1',rotate:'0deg',offset:.91}
+  next.paint(performance.now()/1000,[0,0])
+  const x=box.left+box.width/2, y=box.top+box.height/2
+  const timing={duration:600,easing:'cubic-bezier(.36,.02,.15,1)'}
+  layer.style.transformOrigin=`${x}px ${y}px`
+  next.main.querySelector('.horizon').animate([
+    {transform:'scale(1.9)',filter:'brightness(1.7)'},{transform:'scale(1)',filter:'brightness(1)'}
   ],timing)
-  return layer.animate([{clipPath:entrance},{clipPath:'inset(0 0 0 0)'}],timing)
+  next.main.querySelector('.log').animate([{transform:'translateY(12vh)'},{transform:'none'}],timing)
+  return layer.animate([
+    {clipPath:`inset(${y}px 0 ${innerHeight-y}px 0)`,transform:'scale(.42)'},
+    {clipPath:'inset(0px 0px 0px 0px)',transform:'scale(1)'}
+  ],timing)
 }
 
 async function enter(link) {
@@ -85,12 +83,13 @@ onpageshow=event=>{
   if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,Number(current.main.dataset.side))
 }
 onpointermove=event=>{
-  if (event.pointerType==='mouse' && !reduced.matches) {
+  if (!reduced.matches) {
     mouse=[event.clientX/innerWidth-.5,event.clientY/innerHeight-.5]
     redraw()
   }
 }
 for(const event of ['pointerover','pointerout','focusin','focusout','change']) document.addEventListener(event,redraw)
+onpointerup=event=>{ if(event.pointerType!=='mouse'){mouse=[0,0];redraw()} }
 onpointerleave=()=>{ mouse=[0,0];redraw() }
 onresize=onscroll=redraw
 const saved=preview ? null : history.state
