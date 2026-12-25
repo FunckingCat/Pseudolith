@@ -33,7 +33,8 @@ function show(id,position=0,next=publication(book,id),notes=[],side=0) {
   draw()
 }
 
-// Two halves of a diagonal section pull apart at the chosen detail.
+// A new transmission leaks through an expanding wavefront. Its call sign
+// separates from the clicked phrase before settling into the new header.
 function cut(link,next) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
@@ -41,26 +42,39 @@ function cut(link,next) {
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const timing={duration:600,easing:'cubic-bezier(.49,.07,.17,1)'}
   const x=box.left+box.width*.5,y=box.top+box.height*.5
-  const slope=(book.rtl ? -1 : 1)*(.18+.5*book.tone)
-  const start=y-slope*x,end=start+slope*innerWidth
-  function aperture(width) {
-    return `polygon(0 ${start-width}px,100% ${end-width}px,100% ${end+width}px,0 ${start+width}px)`
+  const title=next.main.querySelector('h1 canvas'), target=title.getBoundingClientRect()
+  const dx=x-target.left-target.width/2, dy=y-target.top-target.height/2
+  const timing={duration:600,easing:'cubic-bezier(.36,.03,.19,1)'}
+  title.animate([
+    {transform:`translate(${dx}px,${dy}px) scale(${box.width/target.width},.1)`},
+    {transform:`translate(${dx*.4}px,${dy*.4}px) skewX(18deg) scale(1.2,.7)`,offset:.52},
+    {transform:'none',offset:.94},{transform:'none'}
+  ],timing)
+  function front(reach,depth,phase) {
+    const points=[]
+    if(book.tone<.42) {
+      const radius=Math.hypot(innerWidth,innerHeight)*depth
+      for(let i=0;i<100;i++) {
+        const a=i*Math.PI/50
+        const r=radius*(1+.26*Math.sin(7*a+phase)+.12*Math.cos(13*a-phase))
+        points.push(`${x+Math.cos(a)*r}px ${y+Math.sin(a)*r}px`)
+      }
+      return `polygon(${points.join(',')})`
+    }
+    for(const side of [-1,1]) for(let i=0;i<=44;i++) {
+      const u=side*(i/22-1), px=x+u*innerWidth*reach
+      const wave=Math.sin(u*(8+16*book.orbit)+phase+side)*Math.sin(u*6-phase)
+      const py=y+side*innerHeight*depth*(1+wave*.42)
+      points.push(`${px}px ${py}px`)
+    }
+    return `polygon(${points.join(',')})`
   }
-  const extent=Math.max(innerHeight-Math.min(start,end),start,end)
-  for(const image of next.main.querySelectorAll('.casting')) {
-    image.animate([{transform:`translate(${slope*60}vw, -48vh) scale(1.7)`},
-      {transform:'translate(0,0) scale(1)',offset:.91}],timing)
-  }
-  const title=next.main.querySelector('h1')
-  const rect=title.getBoundingClientRect()
-  title.animate([{transform:`translate(${x-rect.left-rect.width/2}px,${y-rect.top-rect.height/2}px) scale(.24)`},
-    {transform:'none',offset:.84}],timing)
   return layer.animate([
-    {clipPath:aperture(0),background:book.dye},
-    {clipPath:aperture(extent*.23),background:book.paper,offset:.46},
-    {clipPath:aperture(extent+2),background:book.paper}
+    {clipPath:front(.05,.004,0),filter:'brightness(3) blur(6px)'},
+    {clipPath:front(1,.08,2),filter:'brightness(1.9) blur(2px)',offset:.32},
+    {clipPath:front(1,.59,4),filter:'brightness(1.2) blur(0px)',offset:.68},
+    {clipPath:front(1,1.8,6),filter:'none'}
   ],timing)
 }
 

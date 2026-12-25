@@ -1,7 +1,7 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {assembly,draw} from './foundry.js'
+import {refraction} from './refraction.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -10,33 +10,47 @@ function el(tag,cls,...contents) {
   return node
 }
 
+// Split the available aperture according to the mass and direction of
+// each fragment. Long parallel transmissions can interrupt one another.
+function divide(parts,w,h,r) {
+  if(parts.length===1)return parts[0]
+  const cut=1+Math.floor(r()*(parts.length-1))
+  const left=parts.slice(0,cut),right=parts.slice(cut)
+  const mass=items=>items.reduce((sum,node)=>sum+Number(node.style.flexGrow),0)
+  const ratio=mass(left)/mass(parts)
+  const across=w*Math.min(ratio,1-ratio)>.18 && (w>1.3*h || w>h*.64 && r()<.52)
+  const branch=(group,k)=>divide(group,across ? w*k : w,across ? h : h*k,r)
+  const node=el('div',across ? 'split across' : 'split',branch(left,ratio),branch(right,1-ratio))
+  node.style.flexGrow=mass(parts)
+  return node
+}
+
 export function publication(book,id) {
-  const {ink,dye,paper}=book, page=book.pages[id]
-  const r=stream(book.pages[0].seed^0x3145), local=stream(page.seed+187)
-  const script=writing(el('canvas','').getContext('2d'),book)
-  const main=el('main','press'), shots=[], tiles=new Map()
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x329d), local=stream(page.seed+71)
+  const draw=writing(book), main=el('main','receiver')
+  const hue=165+book.stock*80, flare=(hue+70+book.orbit*153)%360
+  const ink='#e1fcff', mark=`hsl(${flare} 100% 80%)`
+  const density=r(), chord=r(), drop=r(), surge=r(), roll=r()
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  const register=r(), density=r(), notch=r(), gauge=r()
-  const pitch=book.orbit*.56+.44*register
-  main.style.setProperty('--pad',`${1.2+register*4}vw`)
-  main.style.setProperty('--gauge',`${Math.round(8+book.spread*29)}px`)
-  main.style.setProperty('--size',`clamp(18px,${1.45+1.23*density}vw,38px)`)
-  main.style.setProperty('--space',`${.3+book.bend*.45}em`)
-  main.style.setProperty('--rule',`${1+Math.floor(gauge*8)}px`)
-  function word(token,size,color=ink,down=false) {
-    const count=book.vocabulary[token].length
+  main.style.setProperty('--glow',`hsl(${hue} 100% 68%)`)
+  main.style.setProperty('--tint',mark)
+  main.style.setProperty('--water',`hsl(${hue+12} 83% 9%)`)
+  main.style.setProperty('--type',`clamp(23px,${2.05+r()*1.7}vw,44px)`)
+  main.style.setProperty('--space',`${.2+r()*.45}em`)
+  main.style.setProperty('--rest',`${3+8*(1-density)}vh`)
+  main.style.setProperty('--margin',`${3+r()*6}vw`)
+  const words=new Map()
+  function word(token,size=68,color=ink,down=false) {
     const canvas=el('canvas',down ? 'word down' : 'word')
-    const width=Math.ceil(script.word(token,0,0,size,null,count))+4
-    canvas.width=down ? size+4 : width
-    canvas.height=down ? width : size+4
-    const c=canvas.getContext('2d')
-    if (size===52 && tiles.has(token)) {
-      c.drawImage(tiles.get(token),0,0)
-      return canvas
+    const key=`${token}/${size}/${color}/${down}`
+    const cached=words.get(key)
+    if(cached) {
+      canvas.width=cached.width;canvas.height=cached.height
+      canvas.getContext('2d').drawImage(cached,0,0)
+    } else {
+      draw(canvas,token,size,color,down)
+      words.set(key,canvas)
     }
-    if (down) { c.translate(canvas.width,0);c.rotate(Math.PI/2) }
-    script.word(token,2,(size+4)/2,size,color,count,count*size,c)
-    if (size===52) tiles.set(token,canvas)
     return canvas
   }
   function link(target,cls,content) {
@@ -45,179 +59,172 @@ export function publication(book,id) {
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  function note(target,verse,limit,side) {
-    const p=el('p','copy'),marked=new Set()
-    for (const token of passage(book,id,verse,target,page.cast[side])) {
-      const address=token.id, mention=page.links.includes(address) && !marked.has(address) && marked.size<2
-      const text=word(address,52)
-      p.append(mention ? link(address,'name',text) : el('span','term',text))
-      if (mention) marked.add(address)
-      if (token.stop) {
+  function prose(subject,verse,channel,limit) {
+    const p=el('p','copy'), marked=new Set()
+    let beat=0
+    for(const token of passage(book,id,verse,subject,channel)) {
+      const target=token.id, mention=page.links.includes(target) && !marked.has(target) && marked.size<2
+      const text=word(target,68,mention ? mark : ink)
+      text.style.setProperty('--lift',`${Math.sin(beat++*(1+book.orbit)+verse)*book.bend*.19}em`)
+      p.append(mention ? link(target,'name',text) : el('span','term',text))
+      if(mention)marked.add(target)
+      if(token.stop) {
         p.lastElementChild.classList.add('stop')
-        if (--limit<=0) break
+        if(--limit<=0)break
       }
     }
     return p
   }
-  if(id)main.append(link(page.parent,'back',word(page.parent,72)))
-  function plate(subject,zoom,model=assembly(book,subject)) {
-    const canvas=el('canvas','casting')
-    const image=link(subject,'image',canvas)
-    shots.push({canvas,model,zoom})
-    return image
+  const fields=[]
+  function field(subject) {
+    const canvas=el('canvas','field')
+    fields.push({canvas,render:refraction(book,subject,canvas)})
+    return canvas
   }
-  const lead=el('article','lead')
-  const line=el('div','line')
-  const probes=page.cast.map((die,i)=>{
-    const key=el('button','probe',word(55+die%9,84))
+  function capture(subject) {
+    const image=link(subject,'image',field(subject))
+    const label=el('figcaption','',word(subject,85,mark),word(48+book.pages[subject].use))
+    return el('figure','',image,label)
+  }
+  const lead=el('article','lead',field(id)), body=el('article','body')
+  if(id)lead.append(link(page.parent,'back',word(page.parent,84,mark)))
+  const title=el('h1','',word(id,330,ink,roll<.23))
+  const polar=book.tone<.42
+  const probes=page.cast.map((channel,i)=>{
+    const pulse=el('canvas','pulse')
+    pulse.width=448;pulse.height=polar ? 448 : 120
+    const key=el('button',polar ? 'probe polar' : 'probe',pulse,word(55+channel%9,76))
     key.type='button'
-    key.setAttribute('aria-label',i ? 'Cut through the assembly' : 'Fit the dies together')
+    key.setAttribute('aria-label',`Tune to frequency ${channel+1}`)
     key.onclick=()=>{
-      select(i)
+      const current=Number(main.dataset.side)
+      select(current%2===i ? current+2 : i)
       key.dispatchEvent(new Event('change',{bubbles:true}))
     }
     return key
   })
-  const controls=el('div','tools',...probes)
-  const model=assembly(book,id)
-  const width=[model.W,model.H,model.D]
-  const vertical=width[(5-model.axis)%3]>.92*width[(3-model.axis)%3]
-  const title=el('h1',gauge>.6 ? 'slug' : '')
-  const hero=plate(page.links[0],.89+gauge**3*.49,model)
-  hero.classList.add('master')
-  // Cut successive margins out of the remaining printable rectangle.
-  // Thin dies put the inscription upright; flat dies push the register
-  // across the sheet. Cut order decides which notes share an alignment.
-  const bench=el('div','bench',controls,line)
-  const cuts=[{node:title,tall:vertical,size:.11+.17*notch},
-    {node:bench,tall:book.spread>.36,size:.21+.17*book.spread}]
-  if(r()<.54)cuts.reverse()
-  const extras=Math.min(3,Math.floor((1-pitch)*page.links.length*.86))
-  for(let i=0;i<extras;i++) {
-    const subject=page.links[i+1]
-    const node=local()<register ? note(subject,20+i,1,i%2) : plate(subject,.9+notch*.45)
-    cuts.splice(Math.floor(local()*(cuts.length+1)),0,{node,tall:local()<pitch,size:.16+.12*local()})
+  const tuning=el('div',r()<.4 ? 'tuning stacked' : 'tuning',...probes)
+  const line=el('div','line')
+  const fragments=[line]
+  function insert(node,mass) {
+    node.style.flexGrow=mass
+    fragments.splice(Math.floor(local()*(fragments.length+1)),0,node)
   }
-  let slot=lead,w=1.65,h=1
-  for(const {node,tall,size} of cuts) {
-    const across=w/h>2.1 || w/h>.72 && tall || node.classList.contains('image') && w>1.3 && h<.86
-    const first=local()<.5
-    if(node===title)title.append(word(id,420,gauge>.6 ? paper : notch>.55 ? dye : ink,across))
-    slot.classList.add(across ? 'across' : 'under')
-    const rest=el('div','cut')
-    const fraction=Math.min(.47,size/(across ? w/1.65 : h))
-    const tracks=[fraction,1-fraction].map(n=>`minmax(${across ? '0' : 'min-content'},${n}fr)`)
-    slot.style.setProperty('--tracks',(first ? tracks : tracks.reverse()).join(' '))
-    slot.append(...(first ? [node,rest] : [rest,node]))
-    if(across)w*=1-fraction
-    else h*=1-fraction
-    slot=rest
-  }
-  slot.append(hero)
-  main.append(lead)
-
-  const body=el('article','body'), chapters=[]
-  const align=book.stock*.61+local()*.39
-  const runs=Math.min(page.links.length-1,1+Math.floor(pitch*3))
-  const lanes=Array.from({length:runs},()=>el('div','lane'))
-  body.style.setProperty('--columns',lanes.map(()=>`minmax(0,${.6+local()}fr)`).join(' '))
-  body.append(...lanes)
-  const registerPlates=el('div','proofs')
-  for(const [i,{subject,shared,plate:show,paragraphs}] of page.articles.entries()) {
-    const die=page.cast.indexOf(shared[0]), section=el('section','')
-    const heading=el('h2','',link(subject,'stamp',word(subject,220)))
-    const count=1+Math.round((paragraphs-1)*(.32+density))
-    const copy=Array.from({length:count},(_,j)=>note(subject,1+i*6+j,2+Math.floor(book.bend*6),j%2 ? 1-die : die))
-    const figure=show && el('figure','',plate(subject,.85+notch*local()*.46),
-      el('figcaption','',word(48+book.pages[subject].use,64),word(subject,68)))
-    if(show)figure.style.setProperty('--depth',`${25+local()*45}vh`)
-    if(show && align<.33)registerPlates.append(figure)
-    else if(show && align>.65)copy.splice(Math.floor(local()*(count+1)),0,figure)
-    const flow=el('div','flow',...copy)
-    section.append(heading)
-    if(show && !figure.parentElement) {
-      section.classList.add('joint')
-      section.style.setProperty('--share',`${30+local()*27}%`)
-      if(local()<.5)section.append(figure,flow)
-      else section.append(flow,figure)
-    } else section.append(flow)
-    if(align>.65)flow.classList.add('wrap')
-    if(pitch<.34 && local()<.7) {
-      section.style.setProperty('--start',`${Math.round(32*local())}%`)
-      section.style.setProperty('--end',`${Math.round(23*local())}%`)
+  line.style.flexGrow=1+density
+  insert(tuning,.65+r()*.8)
+  insert(title,.9+3.4*r())
+  if(density>.35) {
+    const catchment=el('div','catchment')
+    for(const subject of page.links.slice(0,Math.ceil(density*4))) {
+      catchment.append(surge>.53 ? capture(subject) : link(subject,'call',word(subject,138,mark)))
     }
-    chapters.push({section,shared})
+    insert(catchment,1+density)
   }
-  if(registerPlates.childElementCount) {
-    if(book.rtl)body.prepend(registerPlates)
-    else body.append(registerPlates)
+  if(fragments.slice(0,2).every(node=>node===title || node===tuning)) {
+    fragments.splice(fragments.indexOf(line),1)
+    fragments.unshift(line)
   }
-  main.append(body)
-  let split=0,from=0,start=0
-  // Pull the plates directly; a tap still follows the die's inscription.
-  hero.draggable=false
-  let pull, moved=false
-  hero.onpointerdown=e=>{
-    if(!e.isPrimary || e.button!==0)return
-    pull={id:e.pointerId,x:e.clientX,at:split}
-    moved=false
-    hero.setPointerCapture(e.pointerId)
-  }
-  hero.onpointermove=e=>{
-    if(e.pointerId!==pull?.id)return
-    const dx=e.clientX-pull.x
-    if(!moved && Math.abs(dx)<9)return
-    moved=true
-    split=Math.min(1,Math.max(0,pull.at+dx/Math.min(250,hero.clientWidth*.55)))
-    hero.dispatchEvent(new Event('change',{bubbles:true}))
-  }
-  hero.onlostpointercapture=e=>{
-    if(e.pointerId!==pull?.id)return
-    pull=null
-    if(!moved)return
-    from=split;start=performance.now()/1000
-    select(Number(split>.5))
-    hero.dispatchEvent(new Event('change',{bubbles:true}))
-  }
-  hero.onclick=e=>{
-    if(moved && e.detail){e.preventDefault();e.stopPropagation()}
-  }
-  function select(side) {
-    if(Number(main.dataset.side)===side)return
-    const die=page.cast[side]
-    if(!main.hasAttribute('data-side'))split=side
-    from=split;start=performance.now()/1000
-    main.dataset.side=side
+  lead.style.setProperty('--depth',`${80+35*local()}svh`)
+  lead.style.setProperty('--align',r()<.4 ? 'center' : r()<.5 ? 'flex-end' : 'flex-start')
+  lead.append(divide(fragments,1,.65,local))
+  main.append(lead,body)
+  const permanent=fields.length
+
+  // A frequency is shared by several pages. At a narrow bandwidth they
+  // are read one after another; close overtones can share a measure.
+  const frequency=subject=>stream(book.pages[subject].seed^0x0adc)()
+  // Repeated tuning on the same carrier scans its broadcasts. Store both
+  // the carrier and its harmonic in the history position.
+  function select(setting) {
+    const side=setting%2, harmonic=Math.floor(setting/2)%page.links.length
+    const station=2*harmonic+side
+    if(Number(main.dataset.side)===station)return
+    main.dataset.side=station
     probes.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===side)))
-    const order=chapters.slice().sort((a,b)=>b.shared.includes(die)-a.shared.includes(die))
-    order.forEach(({section},i)=>lanes[i%runs].append(section))
-    const opening=note(undefined,0,bench.parentNode.classList.contains('across') ? 3+Math.floor(density*4) : 1,side)
-    line.replaceChildren(opening)
-    const target=Number(opening.querySelector('a').dataset.target)
-    hero.href=filename(target);hero.dataset.target=target;hero.setAttribute('aria-label',`Page ${target}`)
+    const channel=page.cast[side], tune=stream(page.seed+side*739)
+    const pitch=a=>(a.shared.includes(channel) ? 0 : 1)+(side ? 1-frequency(a.subject) : frequency(a.subject))
+    const queue=page.articles.slice().sort((a,b)=>pitch(a)-pitch(b))
+    queue.push(...queue.splice(0,harmonic))
+    const reply=queue[0].subject
+    line.replaceChildren(link(reply,'call',word(reply,175,mark)),prose(reply,side,channel,1+Math.floor(density*2)))
+    fields.length=permanent
+    body.replaceChildren()
+    while(queue.length) {
+      const band=[queue.shift()]
+      while(queue.length && band.length<3 && Math.abs(pitch(queue[0])-pitch(band[0]))<chord*chord*1.35) band.push(queue.shift())
+      const group=el('div','band')
+      const span=band.length===1 ? 46+tune()*54 : 86+tune()*14
+      group.style.width=`${span}%`
+      group.style.marginInlineStart=`${(100-span)*tune()}%`
+      const overlap=band.length>1, plates=el('div','plates')
+      for(const {subject,shared,plate,paragraphs} of band) {
+        const level=frequency(subject), strength=shared.includes(channel) ? 1 : .53
+        const heading=el('h2','',link(subject,'call',word(subject,210,mark)))
+        const section=el('section','',heading)
+        section.style.flexGrow=1+level
+        section.style.setProperty('--weight',`${34+level*62}%`)
+        section.style.setProperty('--align',level<.34 ? 'flex-end' : level>.66 ? 'flex-start' : 'center')
+        section.style.paddingBlockStart=`${tune()*(overlap ? 25 : 4)}vh`
+        const lines=[]
+        const duration=Math.max(1,Math.round(paragraphs*(.55+density*.77)*strength))
+        for(let j=0;j<duration;j++) {
+          const p=prose(subject,j+1+side*9,channel,2+Math.floor(density*6))
+          const width=overlap ? 100 : 42+tune()*56
+          p.style.width=`${width}%`
+          p.style.marginInlineStart=`${(100-width)*(.5+.5*Math.sin(j+level*6))}%`
+          lines.push(p)
+        }
+        if(plate || level<surge*.65) {
+          const figure=capture(subject)
+          figure.style.setProperty('--height',`${25+level*39+surge*22}svh`)
+          if(drop<.32 && overlap)plates.append(figure)
+          else if(level<drop && !overlap) {
+            section.classList.add('duplex')
+            section.append(figure)
+          } else lines.splice(Math.floor(tune()*(duration+1)),0,figure)
+        }
+        section.append(el('div','tape',...lines))
+        group.append(section)
+      }
+      if(plates.childElementCount) {
+        if(roll<.5)body.append(plates,group)
+        else body.append(group,plates)
+      } else body.append(group)
+    }
   }
   function paint(time,mouse) {
-    const t=time ? Math.min(1,Math.max(0,(time-start)/.53)) : 1
-    if(!pull || !moved)split=from+(Number(main.dataset.side)-from)*t*t*(3-2*t)
-    for(const shot of shots) {
-      const {canvas,model,zoom}=shot
-      const subject=Number(canvas.parentElement.dataset.target)
+    const station=Number(main.dataset.side), side=station%2, harmonic=Math.floor(station/2)
+    for(const {canvas,render} of fields) {
       const rect=canvas.getBoundingClientRect()
-      if(!rect.width || !rect.height || rect.bottom<0 || rect.top>=innerHeight)continue
-      const k=Math.max(1.5,Math.min(devicePixelRatio,2))
-      const w=Math.round(rect.width*k),h=Math.round(rect.height*k)
-      const drift=time ? (innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height) : 0
-      const hover=canvas.parentElement.matches(':hover,:focus-visible')
-      const yaw=time ? mouse[0]*.37+drift*.10+.019*Math.sin(time*1.25) : 0
-      const pitch=time ? mouse[1]*.25+.06*drift : 0
-      if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
-      const c=canvas.getContext('2d')
-      const travel=time ? mouse[model.axis%2]*.34+drift*.29 : 0
-      draw(c,model,book,split*(1+travel),yaw,pitch,zoom*(hover ? 1.07 : 1),(ctx,[x,y],unit)=>{
-        script.word(subject,x,y,unit*16,ink,book.vocabulary[subject].length,unit*62,ctx)
-      })
+      if(!rect.width || !rect.height || rect.bottom<0 || rect.top>=innerHeight) continue
+      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)
+      const focus=canvas.parentElement.matches('a:hover,a:focus-visible')
+      render(rect,time+harmonic*3,mouse,side,focus,drift)
+    }
+    if(lead.getBoundingClientRect().bottom<0)return
+    for(const [i,text] of line.querySelectorAll('p .word').entries()) {
+      const a=i*(.4+book.orbit)+side*2+time*.9+mouse[0]*2
+      text.style.transform=`translateY(${.2*Math.sin(a)}em) rotate(${7*Math.cos(a)}deg)`
+    }
+    for(const [i,probe] of probes.entries()) {
+      const pulse=probe.firstChild, c=pulse.getContext('2d'), on=side===i
+      c.clearRect(0,0,pulse.width,pulse.height)
+      c.strokeStyle=on ? mark : ink
+      for(let j=-3;j<=3;j++) {
+        c.beginPath();c.globalAlpha=j===0 ? 1 : on ? .46 : .17
+        c.lineWidth=j ? 1.65 : polar ? 6 : 3.2
+        for(let x=0;x<=448;x+=2) {
+          const u=x/448-.5, f=page.cast[i]%6+4+(on ? harmonic : 0), phase=u*f*6.28+j*.21+time*(on ? 2 : .38)
+          const envelope=Math.exp(-24*u*u)*(on ? 44 : 26)
+          if(polar) {
+            const angle=u*Math.PI*2, radius=155+j*8+envelope*Math.sin(phase)*.72+10*Math.cos(phase*3)
+            c.lineTo(224+radius*Math.cos(angle),224+radius*Math.sin(angle))
+          } else c.lineTo(x,60+j*3+envelope*Math.sin(phase))
+        }
+        c.stroke()
+      }
     }
   }
   select(0)
-  return {main,paint,select}
+  return {main,select,paint}
 }

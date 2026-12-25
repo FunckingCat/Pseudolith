@@ -18,9 +18,10 @@ export function compose(phrase) {
   const pen = r(), bend = r(), spread = r(), orbit = r()
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
-  const paper=`hsl(${hue} ${int(18)}% ${98+int(3)}%)`
-  const ink='#'+[12+int(20),12+int(18),15+int(23)].map(c=>c.toString(16).padStart(2,'0')).join('')
-  const dye=`hsl(${5+warm*int(13)} 100% 51%)`,foil='#ff9986'
+  const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
+  const paper=color(0,25+int(35),6+int(9)), ink=color(165,65,95)
+  const dye=color(15+int(80),94,58+int(17))
+  const foil=color(-60-int(137),84,49+int(17))
   const count=24+int(25)
   const {pages,vocabulary}=congress(count,stream(key^0x29da))
   const rtl=r()<.45
@@ -33,7 +34,7 @@ export function compose(phrase) {
       entry.plate=entry.shared.length===1 || grow()<.56 || entry.subject===page.links[0]
     }
   }
-  return {version:31,rtl,stock,tone,vocabulary,
+  return {version:32,rtl,stock,tone,vocabulary,
     pen,bend,spread,orbit,paper,ink,dye,foil,pages}
 }
 
