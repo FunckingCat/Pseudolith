@@ -88,3 +88,15 @@ test('publications vary article lengths and use only local references', () => {
   }
   assert(editions.size>=12)
 })
+
+test('linked inscriptions carry the mark of each thread they have in common',()=>{
+  for(let i=0;i<80;i++) {
+    const {pages,vocabulary}=compose(`weft/${i}`)
+    for(const [id,page] of pages.entries()) {
+      for(const {shared,subject} of page.articles) for(const thread of shared) {
+        const mark=48+thread%16
+        assert(vocabulary[id].includes(mark) && vocabulary[subject].includes(mark))
+      }
+    }
+  }
+})

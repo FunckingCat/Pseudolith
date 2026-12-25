@@ -1,7 +1,7 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {refraction} from './refraction.js'
+import {linen,weave} from './loom.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -10,221 +10,199 @@ function el(tag,cls,...contents) {
   return node
 }
 
-// Split the available aperture according to the mass and direction of
-// each fragment. Long parallel transmissions can interrupt one another.
-function divide(parts,w,h,r) {
-  if(parts.length===1)return parts[0]
-  const cut=1+Math.floor(r()*(parts.length-1))
-  const left=parts.slice(0,cut),right=parts.slice(cut)
-  const mass=items=>items.reduce((sum,node)=>sum+Number(node.style.flexGrow),0)
-  const ratio=mass(left)/mass(parts)
-  const across=w*Math.min(ratio,1-ratio)>.18 && (w>1.3*h || w>h*.64 && r()<.52)
-  const branch=(group,k)=>divide(group,across ? w*k : w,across ? h : h*k,r)
-  const node=el('div',across ? 'split across' : 'split',branch(left,ratio),branch(right,1-ratio))
-  node.style.flexGrow=mass(parts)
-  return node
-}
-
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0x329d), local=stream(page.seed+71)
-  const draw=writing(book), main=el('main','receiver')
-  const hue=165+book.stock*80, flare=(hue+70+book.orbit*153)%360
-  const ink='#e1fcff', mark=`hsl(${flare} 100% 80%)`
-  const density=r(), chord=r(), drop=r(), surge=r(), roll=r()
-  main.dir=book.rtl ? 'rtl' : 'ltr'
-  main.style.setProperty('--glow',`hsl(${hue} 100% 68%)`)
-  main.style.setProperty('--tint',mark)
-  main.style.setProperty('--water',`hsl(${hue+12} 83% 9%)`)
-  main.style.setProperty('--type',`clamp(23px,${2.05+r()*1.7}vw,44px)`)
-  main.style.setProperty('--space',`${.2+r()*.45}em`)
-  main.style.setProperty('--rest',`${3+8*(1-density)}vh`)
-  main.style.setProperty('--margin',`${3+r()*6}vw`)
-  const words=new Map()
-  function word(token,size=68,color=ink,down=false) {
-    const canvas=el('canvas',down ? 'word down' : 'word')
-    const key=`${token}/${size}/${color}/${down}`
-    const cached=words.get(key)
-    if(cached) {
-      canvas.width=cached.width;canvas.height=cached.height
-      canvas.getContext('2d').drawImage(cached,0,0)
-    } else {
-      draw(canvas,token,size,color,down)
-      words.set(key,canvas)
-    }
-    return canvas
-  }
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x6931), local=stream(page.seed+187)
+  const main=el('main','cloth'), word=writing(book), shots=[]
+  main.dir=book.rtl?'rtl':'ltr'
+  if(book.dye.startsWith('#f') || book.dye.startsWith('#e')) main.classList.add('bright')
+  main.style.backgroundImage=linen(book)
+  const axis=r(), split=r(), gather=r(), cut=r(), weight=r(), column=r()
+  const upright=axis<.22 || axis>.74 && split<.5
+  const pad=1+r()*6
+  main.style.setProperty('--pad',`${pad}vw`)
+  main.style.setProperty('--size',`clamp(20px,${1.5+weight*1.35}vw,44px)`)
+  main.style.setProperty('--gap',`${.2+r()*.72}em`)
+  main.style.setProperty('--measure',`${.75+r()*.55}`)
+  main.style.setProperty('--linen',`${172+r()*110}px`)
   function link(target,cls,content) {
     const a=el('a',cls,content)
     a.href=filename(target);a.dataset.target=target
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  function prose(subject,verse,channel,limit) {
-    const p=el('p','copy'), marked=new Set()
-    let beat=0
-    for(const token of passage(book,id,verse,subject,channel)) {
-      const target=token.id, mention=page.links.includes(target) && !marked.has(target) && marked.size<2
-      const text=word(target,68,mention ? mark : ink)
-      text.style.setProperty('--lift',`${Math.sin(beat++*(1+book.orbit)+verse)*book.bend*.19}em`)
-      p.append(mention ? link(target,'name',text) : el('span','term',text))
-      if(mention)marked.add(target)
-      if(token.stop) {
+  function cloth(target,cls,subject=target) {
+    const image=el('canvas','weft')
+    shots.push({image,subject})
+    return link(target,`image ${cls}`,image)
+  }
+  let number=1
+  function note(target,limit,speaker,verse) {
+    const p=el('p','copy'),marked=new Set()
+    for (const token of passage(book,id,verse,target,speaker)) {
+      const address=token.id, mention=page.links.includes(address) && !marked.has(address) && marked.size<2
+      const text=word(address,52,mention?book.dye:book.ink)
+      p.append(mention ? link(address,'name',text) : el('span','term',text))
+      if (mention) marked.add(address)
+      if (token.stop) {
         p.lastElementChild.classList.add('stop')
-        if(--limit<=0)break
+        if (--limit<=0) break
       }
     }
     return p
   }
-  const fields=[]
-  function field(subject) {
-    const canvas=el('canvas','field')
-    fields.push({canvas,render:refraction(book,subject,canvas)})
-    return canvas
-  }
-  function capture(subject) {
-    const image=link(subject,'image',field(subject))
-    const label=el('figcaption','',word(subject,85,mark),word(48+book.pages[subject].use))
-    return el('figure','',image,label)
-  }
-  const lead=el('article','lead',field(id)), body=el('article','body')
-  if(id)lead.append(link(page.parent,'back',word(page.parent,84,mark)))
-  const title=el('h1','',word(id,330,ink,roll<.23))
-  const polar=book.tone<.42
-  const probes=page.cast.map((channel,i)=>{
-    const pulse=el('canvas','pulse')
-    pulse.width=448;pulse.height=polar ? 448 : 120
-    const key=el('button',polar ? 'probe polar' : 'probe',pulse,word(55+channel%9,76))
-    key.type='button'
-    key.setAttribute('aria-label',`Tune to frequency ${channel+1}`)
-    key.onclick=()=>{
-      const current=Number(main.dataset.side)
-      select(current%2===i ? current+2 : i)
-      key.dispatchEvent(new Event('change',{bubbles:true}))
+  if(id) main.append(link(page.parent,'back',word(page.parent,72)))
+  const probes=['Read the face','Unpick the reverse'].map((name,i)=>{
+    const button=el('button','probe',word(55+page.cast[i]%9,76))
+    button.setAttribute('aria-label',name)
+    button.onclick=()=>{
+      select(i)
+      button.dispatchEvent(new Event('change',{bubbles:true}))
     }
-    return key
+    return button
   })
-  const tuning=el('div',r()<.4 ? 'tuning stacked' : 'tuning',...probes)
-  const line=el('div','line')
-  const fragments=[line]
-  function insert(node,mass) {
-    node.style.flexGrow=mass
-    fragments.splice(Math.floor(local()*(fragments.length+1)),0,node)
+  const modes=el('div','modes',...probes), line=el('div','line')
+  const title=el('h1',upright?'upright':'',word(id,300,book.ink,upright))
+  const lead=el('article','lead')
+  const subject=page.links[Math.floor(local()*page.links.length)]
+  const panel=cloth(subject,'field',id)
+  const caption=el('div','caption',line,modes)
+  lead.style.setProperty('--part',`${22+split*21}%`)
+  lead.style.setProperty('--depth',`${64+local()*27}svh`)
+  lead.style.setProperty('--initial',`${7+cut*11}vw`)
+  if(axis>.74 && split<.5) {
+    lead.classList.add('selvedge')
+    const echoes=el('div','echoes')
+    for(const entry of page.articles) echoes.append(link(entry.subject,'name',word(entry.subject,105,book.dye)))
+    lead.append(title,echoes,panel,caption)
+  } else if(upright) {
+    lead.classList.add('warp')
+    lead.append(title,panel,caption)
+  } else if(axis<.42) {
+    lead.classList.add('frieze')
+    lead.append(title,modes,panel,line)
+  } else if(axis<.57 && gather>.43) {
+    lead.classList.add('exchange')
+    const other=page.links[(page.links.indexOf(subject)+1)%page.links.length]
+    lead.append(title,panel,cloth(other,'field'),caption)
+  } else if(axis<.74) {
+    lead.classList.add('fold')
+    const first=el('div','opening',title,caption)
+    if(column<.5) lead.append(first,panel)
+    else lead.append(panel,first)
+    lead.style.gridTemplateColumns=column<.5?'var(--part) 1fr':'1fr var(--part)'
+  } else {
+    lead.classList.add('slit')
+    const other=page.links[(page.links.indexOf(subject)+1)%page.links.length]
+    lead.append(panel,el('div','opening',title,caption),cloth(other,'field'))
+    lead.style.gridTemplateColumns=`${16+local()*22}% var(--part) 1fr`
   }
-  line.style.flexGrow=1+density
-  insert(tuning,.65+r()*.8)
-  insert(title,.9+3.4*r())
-  if(density>.35) {
-    const catchment=el('div','catchment')
-    for(const subject of page.links.slice(0,Math.ceil(density*4))) {
-      catchment.append(surge>.53 ? capture(subject) : link(subject,'call',word(subject,138,mark)))
-    }
-    insert(catchment,1+density)
-  }
-  if(fragments.slice(0,2).every(node=>node===title || node===tuning)) {
-    fragments.splice(fragments.indexOf(line),1)
-    fragments.unshift(line)
-  }
-  lead.style.setProperty('--depth',`${80+35*local()}svh`)
-  lead.style.setProperty('--align',r()<.4 ? 'center' : r()<.5 ? 'flex-end' : 'flex-start')
-  lead.append(divide(fragments,1,.65,local))
-  main.append(lead,body)
-  const permanent=fields.length
+  main.append(lead)
 
-  // A frequency is shared by several pages. At a narrow bandwidth they
-  // are read one after another; close overtones can share a measure.
-  const frequency=subject=>stream(book.pages[subject].seed^0x0adc)()
-  // Repeated tuning on the same carrier scans its broadcasts. Store both
-  // the carrier and its harmonic in the history position.
-  function select(setting) {
-    const side=setting%2, harmonic=Math.floor(setting/2)%page.links.length
-    const station=2*harmonic+side
-    if(Number(main.dataset.side)===station)return
-    main.dataset.side=station
-    probes.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===side)))
-    const channel=page.cast[side], tune=stream(page.seed+side*739)
-    const pitch=a=>(a.shared.includes(channel) ? 0 : 1)+(side ? 1-frequency(a.subject) : frequency(a.subject))
-    const queue=page.articles.slice().sort((a,b)=>pitch(a)-pitch(b))
-    queue.push(...queue.splice(0,harmonic))
-    const reply=queue[0].subject
-    line.replaceChildren(link(reply,'call',word(reply,175,mark)),prose(reply,side,channel,1+Math.floor(density*2)))
-    fields.length=permanent
-    body.replaceChildren()
-    while(queue.length) {
-      const band=[queue.shift()]
-      while(queue.length && band.length<3 && Math.abs(pitch(queue[0])-pitch(band[0]))<chord*chord*1.35) band.push(queue.shift())
-      const group=el('div','band')
-      const span=band.length===1 ? 46+tune()*54 : 86+tune()*14
-      group.style.width=`${span}%`
-      group.style.marginInlineStart=`${(100-span)*tune()}%`
-      const overlap=band.length>1, plates=el('div','plates')
-      for(const {subject,shared,plate,paragraphs} of band) {
-        const level=frequency(subject), strength=shared.includes(channel) ? 1 : .53
-        const heading=el('h2','',link(subject,'call',word(subject,210,mark)))
-        const section=el('section','',heading)
-        section.style.flexGrow=1+level
-        section.style.setProperty('--weight',`${34+level*62}%`)
-        section.style.setProperty('--align',level<.34 ? 'flex-end' : level>.66 ? 'flex-start' : 'center')
-        section.style.paddingBlockStart=`${tune()*(overlap ? 25 : 4)}vh`
-        const lines=[]
-        const duration=Math.max(1,Math.round(paragraphs*(.55+density*.77)*strength))
-        for(let j=0;j<duration;j++) {
-          const p=prose(subject,j+1+side*9,channel,2+Math.floor(density*6))
-          const width=overlap ? 100 : 42+tune()*56
-          p.style.width=`${width}%`
-          p.style.marginInlineStart=`${(100-width)*(.5+.5*Math.sin(j+level*6))}%`
-          lines.push(p)
-        }
-        if(plate || level<surge*.65) {
-          const figure=capture(subject)
-          figure.style.setProperty('--height',`${25+level*39+surge*22}svh`)
-          if(drop<.32 && overlap)plates.append(figure)
-          else if(level<drop && !overlap) {
-            section.classList.add('duplex')
-            section.append(figure)
-          } else lines.splice(Math.floor(tune()*(duration+1)),0,figure)
-        }
-        section.append(el('div','tape',...lines))
-        group.append(section)
-      }
-      if(plates.childElementCount) {
-        if(roll<.5)body.append(plates,group)
-        else body.append(group,plates)
-      } else body.append(group)
+  // Each witness contributes a strip. Some hands keep their testimonies in
+  // parallel from top to bottom, others splice them across one common warp.
+  const body=el('article','body'), lanes=[], accounts=[]
+  const count=gather<.45?1:gather<.79?2:3
+  for(let i=0;i<count;i++) lanes.push(el('div','strip'))
+  body.style.gridTemplateColumns=lanes.map((_,i)=>`${i===0?1: .6+column*.95}fr`).join(' ')
+  for(const [i,{subject,shared,plate,paragraphs}] of page.articles.entries()) {
+    const lane=lanes[i%count], down=count===1 && cut<.28
+    const section=el('section','')
+    const theme=(cut+local()*(.13+split*.64))%1
+    const heading=el('h2',down?'upright':'',link(subject,'name',word(subject,176,book.dye,down)))
+    const lines=Array.from({length:paragraphs},(_,j)=>{
+      const verse=number++, front=note(subject,Infinity,shared[j%shared.length],verse)
+      accounts.push({front,subject,verse,voice:page.cast.find(v=>v!==shared[j%shared.length])})
+      return front
+    })
+    const copy=el('div','testimony',...lines)
+    const figure=el('figure','',cloth(subject,'fragment'),
+      el('figcaption','',word(subject,78),...shared.map(v=>word(55+v%9,60))))
+    figure.style.setProperty('--height',`${Math.round(27+local()*57)}svh`)
+    section.style.setProperty('--indent',`${Math.round(local()*18)}%`)
+    section.style.setProperty('--share',`${Math.round(31+local()*31)}%`)
+    section.style.setProperty('--heading',`${4+column*5+local()*4}vw`)
+    if(down) {
+      section.className='border'
+      section.append(heading,copy)
+      if(plate) copy.insertBefore(figure,lines[local()<.6?0:1])
+    } else if(theme<.32) {
+      section.className='insert'
+      section.append(heading,copy)
+      if(plate) copy.insertBefore(figure,lines[Math.floor(local()*paragraphs)])
+    } else if(theme<.67) {
+      section.className='overcast'
+      const facing=el('div','facing',heading)
+      if(plate) facing.append(figure)
+      if(local()<.5) section.append(facing,copy)
+      else section.append(copy,facing)
+    } else {
+      section.className='course'
+      section.append(heading)
+      if(plate) section.append(figure)
+      section.append(copy)
     }
+    lane.append(section)
+  }
+  body.append(...lanes)
+  main.append(body)
+  let change=-Infinity
+  function select(side) {
+    if(Number(main.dataset.side)===side)return
+    change=main.isConnected?performance.now():-Infinity
+    if(main.dataset.side!==undefined) for(const entry of accounts) {
+      entry.back??=note(entry.subject,Infinity,entry.voice,entry.verse+100)
+      if(side) entry.front.replaceWith(entry.back)
+      else entry.back.replaceWith(entry.front)
+    }
+    main.dataset.side=side
+    probes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===side)))
+    const strain=page.cast[side], peers=page.links.filter(j=>book.pages[j].cast.includes(strain))
+    const relative=peers[side?peers.length-1:0]
+    line.replaceChildren(note(relative,1,strain,side))
   }
   function paint(time,mouse) {
-    const station=Number(main.dataset.side), side=station%2, harmonic=Math.floor(station/2)
-    for(const {canvas,render} of fields) {
-      const rect=canvas.getBoundingClientRect()
-      if(!rect.width || !rect.height || rect.bottom<0 || rect.top>=innerHeight) continue
-      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)
-      const focus=canvas.parentElement.matches('a:hover,a:focus-visible')
-      render(rect,time+harmonic*3,mouse,side,focus,drift)
-    }
-    if(lead.getBoundingClientRect().bottom<0)return
-    for(const [i,text] of line.querySelectorAll('p .word').entries()) {
-      const a=i*(.4+book.orbit)+side*2+time*.9+mouse[0]*2
-      text.style.transform=`translateY(${.2*Math.sin(a)}em) rotate(${7*Math.cos(a)}deg)`
-    }
-    for(const [i,probe] of probes.entries()) {
-      const pulse=probe.firstChild, c=pulse.getContext('2d'), on=side===i
-      c.clearRect(0,0,pulse.width,pulse.height)
-      c.strokeStyle=on ? mark : ink
-      for(let j=-3;j<=3;j++) {
-        c.beginPath();c.globalAlpha=j===0 ? 1 : on ? .46 : .17
-        c.lineWidth=j ? 1.65 : polar ? 6 : 3.2
-        for(let x=0;x<=448;x+=2) {
-          const u=x/448-.5, f=page.cast[i]%6+4+(on ? harmonic : 0), phase=u*f*6.28+j*.21+time*(on ? 2 : .38)
-          const envelope=Math.exp(-24*u*u)*(on ? 44 : 26)
-          if(polar) {
-            const angle=u*Math.PI*2, radius=155+j*8+envelope*Math.sin(phase)*.72+10*Math.cos(phase*3)
-            c.lineTo(224+radius*Math.cos(angle),224+radius*Math.sin(angle))
-          } else c.lineTo(x,60+j*3+envelope*Math.sin(phase))
+    const reverse=main.dataset.side==='1'
+    const progress=time?Math.min(1,(time*1000-change)/650):1
+    for(const shot of shots) {
+      const {image,subject}=shot, box=image.getBoundingClientRect()
+      if(!box.width || box.bottom<0 || box.top>=innerHeight) continue
+      const w=Math.round(box.width),h=Math.round(box.height)
+      if(!shot.faces || image.width!==w || image.height!==h) {
+        image.width=w;image.height=h;shot.faces=[]
+      }
+      const face=side=>shot.faces[+side]??=weave(book,subject,w,h,side)
+      const c=image.getContext('2d'), cloth=face(reverse)
+      const hover=time && mouse[0]>=-.5 && image.parentElement.matches(':hover')
+      const point=hover?(mouse[0]+.5)*innerWidth-box.left:-1000
+      if(!hover && progress===1 && shot.last===cloth) {
+        if(time && box.bottom>0 && box.top+h*.79<innerHeight) {
+          // Tension fades below the last course. Only the free ends sway.
+          const hem=Math.round(h*.79), pull=.75*Math.sin(time*1.6+subject)+mouse[0]*.15
+          c.clearRect(0,hem,w,h-hem)
+          for(let y=hem;y<h;y+=5) {
+            const drift=(pull+Math.sin(y*.04+time))*(y-hem)**2/(h*h)*38
+            c.drawImage(cloth,0,y,w,5,drift,y,w,5)
+          }
         }
-        c.stroke()
+        continue
+      }
+      c.clearRect(0,0,w,h)
+      shot.last=progress===1 && !hover?cloth:null
+      // Pull successive bundles aside, exposing the long floats below.
+      if(shot.last) c.drawImage(cloth,0,0)
+      else {
+        c.drawImage(face(!reverse),0,0)
+        for(let x=0;x<w;x+=5) {
+          const slack=Math.max(0,1-Math.abs(x-point)/92)
+          const edge=Math.max(0,Math.min(1,progress*1.45-.29*x/w-.15*Math.sin(x*17)))
+          const pull=Math.round(slack*slack*(48+16*Math.sin(x*8+time*3)))
+          const length=Math.max(0,Math.round(h*edge)-pull)
+          c.clearRect(x,0,5,length)
+          if(length) c.drawImage(cloth,x,pull,5,length,x,0,5,length)
+        }
       }
     }
   }
   select(0)
-  return {main,select,paint}
+  return {main,paint,select}
 }

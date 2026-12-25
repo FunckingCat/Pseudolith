@@ -15,17 +15,21 @@ export function compose(phrase) {
   for (const byte of new TextEncoder().encode(phrase.normalize('NFC'))) key = Math.imul(key ^ byte, 16777619)
   const r = stream(key)
   const int = n => Math.floor(r()*n)
-  const pen = r(), bend = r(), spread = r(), orbit = r()
-  const hue = int(360), warm = r() < .5 ? -1 : 1
-  const pigments = stream(key^0x49772)
-  const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const paper=color(0,25+int(35),6+int(9)), ink=color(165,65,95)
-  const dye=color(15+int(80),94,58+int(17))
-  const foil=color(-60-int(137),84,49+int(17))
+  // Flax, outline, binding, facing, and two supplementary wefts.
+  const [paper,ink,dye,foil,light,dark]=[
+    ['#e1cfac','#32192a','#ae2034','#eca639','#f8eaca','#173969'],
+    ['#d8ceb6','#15243c','#143fa2','#e5562b','#fcf1d0','#148784'],
+    ['#c5b495','#251917','#772036','#fc7343','#ffe8b9','#47502c'],
+    ['#e5d7b4','#16353a','#006653','#ff9333','#fcf4da','#b22842'],
+    ['#342237','#ffe4b9','#ffa235','#e34156','#faf0cb','#196e78'],
+    ['#e8cfa3','#291725','#68104a','#d53729','#faecbd','#44788c'],
+    ['#172f3d','#fff0cf','#ecb757','#27b0a1','#f9dec3','#bb3537'],
+    ['#ce643c','#231c2d','#ffe296','#91c3c0','#fbecc7','#7f1a37'],
+    ['#dcdbcb','#19201e','#68292c','#bbca59','#fff9ec','#164641']
+  ][Math.floor(stream(key^0x33da)()*9)]
   const count=24+int(25)
   const {pages,vocabulary}=congress(count,stream(key^0x29da))
   const rtl=r()<.45
-  const stock=pigments(), tone=pigments()
   for (const page of pages) {
     const seed=int(2**32), grow=stream(seed)
     page.seed=seed
@@ -34,8 +38,7 @@ export function compose(phrase) {
       entry.plate=entry.shared.length===1 || grow()<.56 || entry.subject===page.links[0]
     }
   }
-  return {version:32,rtl,stock,tone,vocabulary,
-    pen,bend,spread,orbit,paper,ink,dye,foil,pages}
+  return {version:33,rtl,vocabulary,paper,ink,dye,foil,light,dark,pages}
 }
 
 // Two envoys can meet again under different terms. A mediator with no
@@ -88,7 +91,14 @@ function congress(count,r) {
     if(seen.size!==count || depth<9 || depth>16) continue
     const vocabulary=Array.from({length:64},(_,i)=>{
       const word=[i], n=(i<count ? 3 : 1)+Math.floor(r()*3)
-      if(i<count) word.push(48+pages[i].cast[0]%16)
+      if(i<count) {
+        // Every crossing names both threads. Neighbours retain the shared
+        // mark even when the weft emerges on the opposite face.
+        for(const thread of pages[i].cast) {
+          const mark=48+thread%16
+          if(!word.includes(mark))word.push(mark)
+        }
+      }
       while (word.length<n) {
         const mark=Math.floor(r()*64)
         if (!word.includes(mark)) word.push(mark)
