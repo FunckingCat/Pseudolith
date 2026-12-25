@@ -96,3 +96,30 @@ section.high .copy{font-size:clamp(24px,2.5vw,45px)}
  .drift .names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:start}
  .names .referral:nth-child(odd){margin-top:0}
 }
+.advisory{display:grid;gap:1em;justify-items:start;min-width:0;max-width:100%}
+.advisory .copy{font-size:clamp(17px,1.48vw,25px)}
+.stratum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24em),1fr));gap:7vh 5vw;align-items:start}
+.observation{display:grid;min-width:0;gap:2em;justify-items:start}
+.observation figure{width:100%}
+.braid .stratum section{display:block}
+.braid .stratum :is(h2,.copy){margin:0 0 2rem}
+@media(min-width:861px){
+ .names .advisory{flex:1 1 17em}
+ .hanging .names .advisory,.drift .names .advisory,.eastern .names .advisory{flex:none}
+ .hanging .lead>.names:first-child{grid-row:1}
+ .observation{padding-top:var(--rise)}
+ .river section,.inlets section{display:block}
+ .river section>*+*,.inlets section>*+*{margin-block-start:var(--pause)}
+ .river .current section>.copy{width:calc(94% - var(--channel));margin-inline:0 auto}
+ .river .current section>.copy.lee{margin-inline:auto 0}
+ .river .current section>.copy:not(.lee) .line{justify-content:end;margin-inline:0 var(--drift)}
+ .river figure{width:calc(45% + var(--indent));margin-inline:auto 0}
+ .river .against figure{margin-inline:0 auto}
+ .inlets section{display:flow-root}
+ .inlets section>figure{float:inline-end;width:calc(38% + var(--indent) * .46);margin:0;margin-inline-start:5vw}
+ .inlets section.against>figure{float:inline-start;margin-inline:0 5vw}
+ .inlets section>.copy{display:block;margin-inline:0}
+ .inlets .copy :is(.term,.name){display:inline-flex;vertical-align:middle;margin-inline-end:var(--gap)}
+ .inlets section>.copy .line{display:contents}
+ .inlets details{clear:both}
+}

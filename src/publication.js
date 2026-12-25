@@ -27,6 +27,7 @@ export function publication(book,id) {
   main.style.setProperty('--gap',`${.39+book.bend*.46}em`)
   if (hanging) main.classList.add('hanging')
   if (wide<.34) main.classList.add('eastern')
+  const bend=book.bend, braided=fronts>=.32 && fronts<.69 && bend>.48
   if (fronts<.32) main.classList.add('frayed')
   if (field===cloud) main.classList.add('dense')
   const tiles=new Map()
@@ -77,6 +78,9 @@ export function publication(book,id) {
         line=el('span','line')
       }
     }
+    const offset=Math.sin(air.wind*2+index*(.63+book.spread))
+    p.style.setProperty('--channel',`${36+offset*19}%`)
+    p.classList.toggle('lee',offset<0)
     p.replaceChildren(fragment)
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,52)))
@@ -103,13 +107,16 @@ export function publication(book,id) {
   for(const a of page.links.slice(1)) {
     const referral=link(a,'referral',word(a,118))
     if (wide>.6) referral.append(word(48+book.pages[a].use,52))
-    names.append(referral)
+    if (wide<.42 && Math.abs(book.pages[a].pressure)>.38) {
+      names.append(el('div','advisory',referral,report(a,1)))
+    } else names.append(referral)
   }
   if (fronts<.32) lead.append(conditions,mast,bulletin,names)
   else if (ridge<.4) lead.append(names,conditions,mast,bulletin)
   else lead.append(mast,conditions,names,bulletin)
   if (hanging) mast.prepend(call)
   if (gust<.36) lead.classList.add('drift')
+  if (wide<.42 && hanging) lead.prepend(names)
   main.append(lead)
 
   // An atmospheric imprint is not a thumbnail. The spelling of the place
@@ -122,6 +129,9 @@ export function publication(book,id) {
     return el('figure','',image,el('figcaption','',word(subject,74)))
   }
   const body=el('article','body'), streams=new Map()
+  const layers=[]
+  if (fronts<.32) body.classList.add('river')
+  if (braided) body.classList.add('braid')
   for(const {subject,plate,paragraphs} of page.articles) {
     const remote=book.pages[subject]
     const heading=el('h2','',link(subject,'station',word(subject,220)))
@@ -130,7 +140,20 @@ export function publication(book,id) {
     if (plate) text.splice(Math.floor(local()*(paragraphs+1)),0,imprint(subject))
     const summary=el('summary','',word(48+remote.use,74))
     summary.setAttribute('aria-label','Read local observations')
-    section.append(...text,el('details','',summary,report(subject,3,false)))
+    const extra=el('details','',summary,report(subject,3,false))
+    if (braided) {
+      // Exchange one report from each station before returning for the
+      // next. Keep its name beside each subsequent observation.
+      section.append(text.shift())
+      text.push(extra)
+      for(const [i,item] of text.entries()) {
+        if(!layers[i]) layers[i]=el('div','stratum')
+        const fragment=el('div','observation',item)
+        if (item.matches('p')) fragment.prepend(link(subject,'referral',word(subject,94)))
+        fragment.style.setProperty('--rise',`${Math.abs(remote.pressure)*17}vh`)
+        layers[i].append(fragment)
+      }
+    } else section.append(...text,extra)
     const level=remote.fronts[0].wind
     section.style.setProperty('--indent',`${Math.abs(level)*41}%`)
     section.style.setProperty('--pause',`${5+local()*26}vh`)
@@ -142,7 +165,12 @@ export function publication(book,id) {
     streams.get(bank).append(section)
   }
   if (fronts>.69 && streams.size===2) body.classList.add('divide')
-  body.append(...streams.values())
+  if (braided) {
+    body.append(el('div','stratum',...streams.values()),...layers)
+  } else {
+    if (fronts<=.69 && fronts>=.32) body.classList.add('inlets')
+    body.append(...streams.values())
+  }
   main.append(body)
 
   let phase=-1, wind=0, start=0, from=0
