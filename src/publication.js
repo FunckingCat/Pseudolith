@@ -1,9 +1,7 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {cloud} from './cloud.js'
-import {gale} from './gale.js'
-import {plume} from './plume.js'
+import {fusion} from './fusion.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -13,23 +11,23 @@ function el(tag,cls,...contents) {
 }
 
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0x2320)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x2457)
   const local=stream(page.seed+187), ink=book.ink
   const script=writing(el('canvas','').getContext('2d'),book)
-  const sky=el('canvas','sky'), main=el('main','weather',sky)
-  const hanging=r()<.28, wide=r(), gust=r(), fronts=r(), scale=r(), ridge=r()
-  const field=r()<.5 ? cloud : gale
+  const main=el('main','lexicon'), surfaces=[]
+  const axial=r()<.2, weight=r(), cut=r(), leading=r(), print=r(), inset=r()
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  main.style.setProperty('--pad',`max(18px,${2+6*r()}vw)`)
-  main.style.setProperty('--size',`clamp(20px,${1.45+r()*.8}vw,34px)`)
-  main.style.setProperty('--title',`clamp(70px,${11+16*scale}vw,32vh)`)
-  main.style.setProperty('--gutter',`${Math.round(23+24*wide)}%`)
-  main.style.setProperty('--gap',`${.39+book.bend*.46}em`)
-  if (hanging) main.classList.add('hanging')
-  if (wide<.34) main.classList.add('eastern')
-  const bend=book.bend, braided=fronts>=.32 && fronts<.69 && bend>.48
-  if (fronts<.32) main.classList.add('frayed')
-  if (field===cloud) main.classList.add('dense')
+  main.style.setProperty('--pad',`max(18px,${2+5*r()}vw)`)
+  main.style.setProperty('--size',`clamp(21px,${1.7+r()*.84}vw,37px)`)
+  main.style.setProperty('--title',`clamp(85px,${12+20*weight}vw,38vh)`)
+  main.style.setProperty('--ratio',`${32+print*27}%`)
+  main.style.setProperty('--gap',`${.32+book.bend*.44}em`)
+  if(axial) main.classList.add('axial')
+  if(print>.6) main.classList.add('reverse')
+  if(inset<.4) main.classList.add('narrow')
+  if(weight>.62) main.classList.add('heavy')
+  if(book.stock<.38) main.classList.add('spliced')
+  if(book.tone>.52) main.classList.add('broad')
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -53,186 +51,134 @@ export function publication(book,id) {
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  // Recompose the actual sentences for a different front. Reading position,
-  // headings, disclosures and the controls themselves belong to the station.
-  const reports=[], trails=[]
-  function report(target,limit=Infinity,linked=true) {
-    const p=el('p','copy')
-    reports.push({p,target,limit,linked})
-    return p
+  function letter(mark) {
+    const canvas=el('canvas','radical')
+    canvas.width=canvas.height=132
+    script.sign(mark,66,66,123,ink,1,canvas.getContext('2d'))
+    return canvas
   }
-  function composeReport({p,target,limit,linked},index,phase) {
-    const marked=new Set(), fragment=document.createDocumentFragment()
-    const air=book.pages[target??id].fronts[phase]
-    let line=el('span','line'), j=0
-    for(const token of passage(book,id,index,target,phase)) {
-      const address=token.id, mention=linked && page.links.includes(address) && !marked.has(address) && marked.size<2
-      const text=word(address,52)
-      line.append(mention ? link(address,'name',text) : el('span','term',text))
-      if (mention) marked.add(address)
-      if (token.stop) {
-        const wave=Math.sin(j++*(.92+book.bend*2)+air.wind*3+index)
-        line.style.setProperty('--drift',`${(1+wave)*gust*17}%`)
-        fragment.append(line)
-        if (--limit<=0) break
-        line=el('span','line')
-      }
-    }
-    const offset=Math.sin(air.wind*2+index*(.63+book.spread))
-    p.style.setProperty('--channel',`${36+offset*19}%`)
-    p.classList.toggle('lee',offset<0)
-    p.replaceChildren(fragment)
+  function example(subject,relative) {
+    const canvas=el('canvas','impression')
+    const image=link(subject,'image',canvas)
+    surfaces.push({canvas,subject,relative})
+    return el('figure','',image,el('figcaption','',word(relative,90),word(subject,90)))
   }
-  if (id) main.append(link(page.parent,'back',word(page.parent,52)))
-  const head=plume(word(id,390,ink,hanging),book,id)
-  const title=el('h1','',head.out)
-  const conditions=el('div','conditions')
-  const controls=page.fronts.map(({verb},i)=>{
-    const key=el('button','wind',word(55+i,90),word(48+verb,110))
+  // Inserting the gloss between the two radicals changes the actual length
+  // of a sentence. Several independent readings may stay open at once.
+  const terms=[]
+  function expansion(token) {
+    const name=book.vocabulary[token.id], base=word(token.id,52)
+    const key=el('button','term',base)
     key.type='button'
-    key.setAttribute('aria-label',['Current wind','Countercurrent','After the storm'][i])
+    key.setAttribute('aria-label',`Expand meaning of term ${token.id}`)
+    key.setAttribute('aria-expanded','false')
     key.onclick=()=>{
-      select(i,true)
+      const open=key.getAttribute('aria-expanded')!=='true'
+      key.setAttribute('aria-expanded',String(open))
+      if(open) key.replaceChildren(letter(name[0]),...token.gloss.map(id=>word(id,52)),letter(name.at(-1)))
+      else key.replaceChildren(base)
       key.dispatchEvent(new Event('change',{bubbles:true}))
     }
-    conditions.append(key)
+    terms.push(key)
     return key
-  })
-  const lead=el('article','lead')
-  const bulletin=report(undefined,2)
-  bulletin.classList.add('bulletin')
-  const call=link(page.links[0],'call',word(page.links[0],110))
-  const mast=el('div','mast',title,call)
-  const names=el('div','names')
-  for(const a of page.links.slice(1)) {
-    const referral=link(a,'referral',word(a,118))
-    if (wide>.6) referral.append(word(48+book.pages[a].use,52))
-    if (wide<.42 && Math.abs(book.pages[a].pressure)>.38) {
-      names.append(el('div','advisory',referral,report(a,1)))
-    } else names.append(referral)
   }
-  if (fronts<.32) lead.append(conditions,mast,bulletin,names)
-  else if (ridge<.4) lead.append(names,conditions,mast,bulletin)
-  else lead.append(mast,conditions,names,bulletin)
-  if (hanging) mast.prepend(call)
-  if (gust<.36) lead.classList.add('drift')
-  if (wide<.42 && hanging) lead.prepend(names)
+  let number=0
+  function note(target,limit=Infinity,source=id,plain=false) {
+    const p=el('p','copy'),marked=new Set()
+    let entry=false
+    for(const token of passage(book,source,number++,target)) {
+      const address=token.id
+      if (!plain && token.gloss && !entry) {
+        p.append(expansion(token));entry=true
+      } else if (!plain && page.links.includes(address) && !marked.has(address) && marked.size<2) {
+        p.append(link(address,'name',word(address,52)));marked.add(address)
+      } else p.append(el('span','run',word(address,52)))
+      if(token.stop) {
+        p.lastElementChild.classList.add('stop')
+        if(--limit<=0) break
+      }
+    }
+    return p
+  }
+  if (id) main.append(link(page.parent,'back',word(page.parent,72)))
+  const title=el('h1','',word(id,384,ink,axial))
+  const double=page.articles.find(a=>a.roots.length===2).subject
+  const opposite=link(double,'opposite',word(double,136))
+  const head=el('div','headword',title,opposite)
+  const index=el('div','index')
+  for(const entry of page.articles) if (entry.subject!==double) {
+    const {subject,roots}=entry
+    const name=link(subject,'entry',word(subject,128))
+    const mention=el('div','meaning',name)
+    if(book.stock>=.38) mention.prepend(letter(roots[0]))
+    if (leading>.56 || roots.length===2) mention.append(note(subject,1))
+    index.append(mention)
+  }
+  const lead=el('article','lead')
+  const first=note(undefined,3)
+  first.classList.add('opening')
+  const impression=example(double,id)
+  if (axial) lead.append(head,el('div','column',first,impression,index))
+  else if (cut<.32) lead.append(index,head,impression,first)
+  else if (cut<.61) lead.append(el('div','column',head,first),impression,index)
+  else lead.append(head,el('div','column',index,first),impression)
+  if (cut<.32) lead.classList.add('definitions')
+  if (!axial && cut>=.61) lead.classList.add('centre')
   main.append(lead)
 
-  // An atmospheric imprint is not a thumbnail. The spelling of the place
-  // is pulled away from the contour in proportion to its wind speed.
-  function imprint(subject) {
-    const canvas=el('canvas','wake')
-    const shape=word(subject,240)
-    trails.push({canvas,shape,subject})
-    const image=link(subject,'image',canvas)
-    return el('figure','',image,el('figcaption','',word(subject,74)))
+  const body=el('article','body'), families=new Map()
+  const concordance=book.pen<.3 ? el('div','concordance') : null
+  for(const {subject,paragraphs,roots,plate} of page.articles) {
+    const title=el('h2','',link(subject,'entry',word(subject,248)))
+    const formula=el('div','formula',...roots.map(letter))
+    const paragraphsList=Array.from({length:paragraphs},()=>note(subject))
+    if(plate) {
+      const image=example(subject,id)
+      if(concordance) concordance.append(image)
+      else paragraphsList.splice(Math.floor(local()*(paragraphs+1)),0,image)
+    }
+    const summary=el('summary','',word(48+book.pages[subject].use,84))
+    summary.setAttribute('aria-label','Read a usage example')
+    const details=el('details','',summary,note(id,3,subject,true))
+    const section=el('section','',title,formula,...paragraphsList,details)
+    const place=book.vocabulary[subject].indexOf(roots[0])
+    if (place) section.classList.add('suffix')
+    if (roots.length===2) section.classList.add('twin')
+    section.style.setProperty('--indent',`${Math.round(4+local()*26)}%`)
+    section.style.setProperty('--depth',`${Math.round(19+local()*35)}vw`)
+    const key=leading<.37 ? roots[0] : leading<.62 ? roots.length : subject
+    if(!families.has(key)) families.set(key,el('div','family'))
+    families.get(key).append(section)
   }
-  const body=el('article','body'), streams=new Map()
-  const layers=[]
-  if (fronts<.32) body.classList.add('river')
-  if (braided) body.classList.add('braid')
-  for(const {subject,plate,paragraphs} of page.articles) {
-    const remote=book.pages[subject]
-    const heading=el('h2','',link(subject,'station',word(subject,220)))
-    const section=el('section','',heading)
-    const text=Array.from({length:paragraphs},()=>report(subject))
-    if (plate) text.splice(Math.floor(local()*(paragraphs+1)),0,imprint(subject))
-    const summary=el('summary','',word(48+remote.use,74))
-    summary.setAttribute('aria-label','Read local observations')
-    const extra=el('details','',summary,report(subject,3,false))
-    if (braided) {
-      // Exchange one report from each station before returning for the
-      // next. Keep its name beside each subsequent observation.
-      section.append(text.shift())
-      text.push(extra)
-      for(const [i,item] of text.entries()) {
-        if(!layers[i]) layers[i]=el('div','stratum')
-        const fragment=el('div','observation',item)
-        if (item.matches('p')) fragment.prepend(link(subject,'referral',word(subject,94)))
-        fragment.style.setProperty('--rise',`${Math.abs(remote.pressure)*17}vh`)
-        layers[i].append(fragment)
-      }
-    } else section.append(...text,extra)
-    const level=remote.fronts[0].wind
-    section.style.setProperty('--indent',`${Math.abs(level)*41}%`)
-    section.style.setProperty('--pause',`${5+local()*26}vh`)
-    if(level<0) section.classList.add('against')
-    if(ridge>.69) section.classList.add('crossing')
-    if(wide>.67 && !hanging) section.classList.add('high')
-    const bank=fronts>.69 ? Math.sign(level) : subject
-    if(!streams.has(bank)) streams.set(bank,el('div','current'))
-    streams.get(bank).append(section)
-  }
-  if (fronts>.69 && streams.size===2) body.classList.add('divide')
-  if (braided) {
-    body.append(el('div','stratum',...streams.values()),...layers)
-  } else {
-    if (fronts<=.69 && fronts>=.32) body.classList.add('inlets')
-    body.append(...streams.values())
+  for (const family of families.values()) {
+    if(family.childElementCount>1) family.classList.add('together')
+    else if (inset>.36) family.classList.add('interlock')
+    body.append(family)
+    if(concordance && family.querySelector('.twin')) body.append(concordance)
   }
   main.append(body)
 
-  let phase=-1, wind=0, start=0, from=0
-  function select(index,animate=false) {
-    if(phase===index) return
-    phase=index
-    head.expose(page.fronts[index].wind)
-    main.dataset.wind=index
-    from=wind
-    start=animate ? performance.now()/1000 : 0
-    if(!start) wind=page.fronts[phase].wind
-    controls.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===phase)))
-    reports.forEach((report,i)=>composeReport(report,i,index))
+  function select(indices) {
+    for (const i of indices) if (terms[i].getAttribute('aria-expanded')!=='true') terms[i].click()
   }
-  select(0)
   function paint(time,mouse) {
-    if (start) {
-      const t=time ? Math.min(1,Math.max(0,(time-start)/1.22)) : 1
-      wind=from+(page.fronts[phase].wind-from)*t*t*(3-2*t)
-      if(t===1) {wind=page.fronts[phase].wind;start=0}
-    }
-    const w=innerWidth,h=innerHeight, ratio=Math.min(1.4,devicePixelRatio)
-    const changed=sky.width!==Math.round(w*ratio) || sky.height!==Math.round(h*ratio)
-    if (changed) {
-      sky.width=Math.round(w*ratio);sky.height=Math.round(h*ratio)
-      sky.rest=null
-    }
-    if(time || changed || sky.still!==wind) {
-      const c=sky.getContext('2d')
-      c.setTransform(sky.width/w,0,0,sky.height/h,0,0)
-      const altitude=time ? Math.sin(scrollY/h*.79)*.18 : 0
-      if (!time && !phase && sky.rest) c.drawImage(sky.rest,0,0,w,h)
-      else {
-        field(c,book,id,w,h,wind,time,time ? [mouse[0],mouse[1]*.6+altitude] : [0,0])
-        if (!time && !phase) {
-          sky.rest=new OffscreenCanvas(sky.width,sky.height)
-          sky.rest.getContext('2d').drawImage(sky,0,0)
-        }
-      }
-      sky.still=time ? null : wind
-    }
-    for (const trail of trails) {
-      const {canvas,subject,shape}=trail
+    const open=main.querySelectorAll('button[aria-expanded=true]').length
+    for (const surface of surfaces) {
+      const {canvas,subject,relative}=surface
       const rect=canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height || rect.bottom<0 || rect.top>h) continue
-      const width=canvas.clientWidth,height=canvas.clientHeight
-      if(canvas.width!==Math.round(width*ratio) || canvas.height!==Math.round(height*ratio)) {
-        canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
-      } else if(!time && trail.fixed===phase) continue
-      trail.fixed=time ? -1 : phase
+      if (!rect.width || !rect.height || rect.bottom<0 || rect.top>innerHeight) continue
+      const w=canvas.clientWidth,h=canvas.clientHeight, ratio=Math.min(1.6,devicePixelRatio)
+      if(canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
+        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+      } else if(!time && surface.fixed===open) continue
+      surface.fixed=time ? -1 : open
       const ctx=canvas.getContext('2d')
-      ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
-      ctx.clearRect(0,0,width,height)
-      const flow=book.pages[subject].fronts[phase].wind
-      const size=Math.min(height*.72,width*.68*shape.height/shape.width), span=size*shape.width/shape.height
-      for(let j=40;j>=0;j--) {
-        const t=j/40, y=height*.5+t*height*.22*Math.sin(time*.6+t*3+flow)
-        const x=width*.5+flow*width*.27*(t-.5)
-        ctx.globalAlpha=j ? .14*(1-t) : .93
-        ctx.drawImage(shape,x-span/2,y-size/2,span,size)
-      }
+      ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
+      const drift=time ? (innerHeight-rect.top-rect.bottom)/(innerHeight+h) : 0
+      surface.print??=fusion(book,subject,word(relative,256),word(subject,256))
+      surface.print(ctx,w,h,time,drift,time ? mouse : [0,0],open)
     }
   }
-  return {main,paint,select}
+  const readings=()=>terms.flatMap((button,i)=>button.getAttribute('aria-expanded')==='true' ? [i] : [])
+  return {main,paint,select,readings}
 }

@@ -1,13 +1,13 @@
 import {stream} from './score.js'
 
-// A report names a place, describes the wind there, then qualifies the
-// observation by comparing it to the local air or to the previous front.
-export function passage(book,id,paragraph,topic,phase=0) {
-  const {pages}=book, station=pages[id]
+// One example sentence relates a headword to another use of either
+// radical. Expanding that term inserts a definition at that exact point.
+export function passage(book,id,paragraph,topic) {
+  const {pages}=book, entry=pages[id]
   const hand=stream(pages[0].seed^0x736b79)
   const inversion=.03+.94*hand(),echo=hand(),brevity=hand(),before=hand()<.5
-  const r=stream(station.seed+paragraph*277+(topic??-1)*7919)
-  const peers=station.links.filter(i=>i!==topic)
+  const r=stream(entry.seed+paragraph*277+(topic??-1)*7919)
+  const peers=entry.links.filter(i=>i!==topic)
   const order=[]
   while (peers.length) order.push(...peers.splice(Math.floor(peers.length*r()),1))
   if (topic===undefined) order.push(id)
@@ -21,14 +21,13 @@ export function passage(book,id,paragraph,topic,phase=0) {
   const used=new Set(),words=[]
   for(let i=0;i<needed || words.length<goal;i++) {
     const place=order[i%order.length], remote=pages[place]
-    const here=station.fronts[phase], air=remote.fronts[phase]
-    const previous=remote.fronts[(phase+2)%3]
-    const values={N:place,V:48+air.verb,T:55+phase,
-      D:air.wind>here.wind ? 58 : 59, C:48+here.verb,
-      R:air.wind>previous.wind ? 60 : 61, P:48+previous.verb,
-      A:Math.abs(air.wind)>.54 ? 62 : 63}
-    // Inflect the observation, not the station name. Each register chooses
-    // whether comparisons lead or trail and which part carries emphasis.
+    const relative=entry.articles.find(a=>a.subject===place)
+    const relation=relative ? relative.roots.length : 0
+    const other=order[(i+1)%order.length]
+    const values={N:place,V:48+remote.use,T:55+relation,
+      D:58+Number(before),C:48+entry.use,
+      R:60+Number(place===topic),P:48+pages[other].use,
+      A:62+Number(relation===2)}
     const forms=[]
     for (const verbFirst of [true,false]) {
       const weight=verbFirst ? inversion : 1-inversion
@@ -50,7 +49,15 @@ export function passage(book,id,paragraph,topic,phase=0) {
     }
     const best=forms.reduce((a,b)=>a.rank>b.rank ? a : b)
     used.add(best.shape)
-    for(const letter of best.form) words.push({id:values[letter]})
+    let expanded=false
+    for(const letter of best.form) {
+      const token={id:values[letter]}
+      if (letter==='N' && relative && !expanded) {
+        token.gloss=before ? [id,values.T,values.V,other] : [other,values.V,values.T,id]
+        expanded=true
+      }
+      words.push(token)
+    }
     words.at(-1).stop=true
   }
   return words

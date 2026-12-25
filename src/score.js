@@ -19,50 +19,55 @@ export function compose(phrase) {
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const dark=pigments()<.53
-  const paper=color(0,23+int(40),dark ? 4+int(8) : 85+int(11))
-  const ink=color(12+int(52),13+int(33),dark ? 93+int(5) : 3+int(9))
-  const dye=color(36+int(100),87,56)
-  const foil=color(-76-int(114),77,54)
-  const angle=r()*Math.PI*2
-  const haze=color(6,61,46)
+  const dark=pigments()<.39
+  const paper=dark ? '#101010' : '#f6f5f0', ink=dark ? '#fffdf5' : '#121212'
+  const dye=color(0,98,dark ? 65 : 48)
+  const foil=color(165,93,dark ? 54 : 44)
   const count=24+int(25)
-  const {pages,vocabulary}=climate(count,stream(key^0x75709))
+  const {pages,vocabulary}=lexicon(count,stream(key^0x75709))
   const rtl=r()<.45
   const stock=pigments(), tone=pigments()
   for (const page of pages) {
     const seed=int(2**32), grow=stream(seed)
     page.seed=seed
-    page.articles=page.links.map(subject=>({subject,paragraphs:2+Math.floor(grow()*3),
-      plate:subject===page.links[0] || grow()<.39}))
+    for(const entry of page.articles) {
+      entry.paragraphs=2+Math.floor(grow()*3)
+      entry.plate=entry.roots.length===2 || grow()<.27
+    }
   }
-  return {version:23,angle,rtl,stock,tone,haze,vocabulary,
+  return {version:24,rtl,stock,tone,vocabulary,
     pen,bend,spread,orbit,paper,ink,dye,foil,pages}
 }
 
-// Stations are scattered along a weather front. They compare reports by
-// proximity in space and pressure. No route or ordering is shown to readers.
-function climate(count,r) {
+// The dictionary is made of word families. A pair of radicals encloses
+// a variable stem. The same radicals can change places in another term.
+function lexicon(count,r) {
+  const int=n=>Math.floor(r()*n)
+  const stock=Array.from({length:64},(_,i)=>i), letters=[]
+  while(stock.length) letters.push(...stock.splice(int(stock.length),1))
   for(let trial=0;trial<128;trial++) {
-    const width=1+r()*3,scale=.35+r()*.9,phase=r()*Math.PI
-    const pages=Array.from({length:count},(_,i)=>{
-      const x=i+.47*r(), y=width*r(), pressure=Math.sin(phase+x*scale+y*.42)*.74+.26*(r()*2-1)
-      return {x,y,pressure,links:[]}
-    })
-    const root=Math.floor(count*r())
-    ;[pages[0],pages[root]]=[pages[root],pages[0]]
-    const radius=1.9+r()*(.7+count/30)
-    for (const [i,p] of pages.entries()) {
-      if (p.links.length===6) continue
-      const close=pages.map((q,id)=>({id,d:Math.hypot(p.x-q.x,p.y-q.y,p.pressure-q.pressure)}))
-      close.sort((a,b)=>a.d-b.d)
-      for(const {id,d} of close.slice(1,7)) {
-        if(d>radius && p.links.length>=3) break
-        if(p.links.includes(id) || pages[id].links.length===6) continue
-        p.links.push(id);pages[id].links.push(i)
-        if(p.links.length===6) break
+    const n=Math.floor(count/(2+r()*.37)), roots=letters.slice(0,n+1)
+    const wide=new Set()
+    while(wide.size<count-2*n) wide.add(int(n))
+    const vocabulary=[]
+    for(let i=0;i<n;i++) {
+      const mates=letters.slice(n+1)
+      for(let j=0;j<2+wide.has(i);j++) {
+        const word=[roots[i],mates.splice(int(mates.length),1)[0],roots[i+1]]
+        if(r()<.6) word.splice(1,0,mates.splice(int(mates.length),1)[0])
+        if(r()<.5) word.reverse()
+        vocabulary.splice(int(vocabulary.length+1),0,word)
       }
     }
+    const pages=vocabulary.map((word,i)=>{
+      const articles=[]
+      for (const [j,other] of vocabulary.entries()) {
+        if(i===j)continue
+        const same=[word[0],word.at(-1)].filter(x=>x===other[0] || x===other.at(-1))
+        if (same.length) articles.push({subject:j,roots:same})
+      }
+      return {links:articles.map(a=>a.subject),articles,use:word[1]%7}
+    })
     if(pages.some(p=>p.links.length<3 || p.links.length>6)) continue
     const seen=new Set([0]),dist=[0]
     for (const id of seen) for (const next of pages[id].links) {
@@ -71,23 +76,11 @@ function climate(count,r) {
     }
     const depth=Math.max(...dist)
     if(seen.size!==count || depth<9 || depth>16) continue
-    // A report, its countercurrent and its wake have different predicates.
-    for (const p of pages) {
-      const current=p.pressure, gust=current>0 ? -.38-r()*.62 : .38+r()*.62
-      const calm=(current+gust)*.29
-      p.fronts=[current,gust,calm].map(wind=>({wind,verb:Math.min(6,Math.floor((wind+1)*3.5))}))
-      p.use=p.fronts[0].verb
+    while (vocabulary.length<64) {
+      const start=vocabulary.length
+      vocabulary.push(letters.slice(start,start+1+int(4)))
     }
-    const vocabulary=Array.from({length:64},(_,id)=>{
-      const word=[id], length=(id<count ? 2 : 1)+Math.floor(r()*4)
-      if (id<count) word.push(48+pages[id].use)
-      while (word.length<length) {
-        const mark=Math.floor(r()*64)
-        if (!word.includes(mark)) word.push(mark)
-      }
-      return word
-    })
     return {pages,vocabulary}
   }
-  throw Error('Could not link the climates')
+  throw Error('Could not link the entries')
 }
