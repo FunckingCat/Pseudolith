@@ -28,6 +28,9 @@ export function publication(book,id) {
   if(weight>.62) main.classList.add('heavy')
   if(book.stock<.38) main.classList.add('spliced')
   if(book.tone>.52) main.classList.add('broad')
+  const prose=book.bend>.62, fragments=!prose && book.spread<.49
+  if(prose) main.classList.add('prose')
+  if(fragments) main.classList.add('fragments')
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -65,7 +68,6 @@ export function publication(book,id) {
   }
   // Inserting the gloss between the two radicals changes the actual length
   // of a sentence. Several independent readings may stay open at once.
-  const terms=[]
   function expansion(token) {
     const name=book.vocabulary[token.id], base=word(token.id,52)
     const key=el('button','term',base)
@@ -79,7 +81,6 @@ export function publication(book,id) {
       else key.replaceChildren(base)
       key.dispatchEvent(new Event('change',{bubbles:true}))
     }
-    terms.push(key)
     return key
   }
   let number=0
@@ -106,33 +107,52 @@ export function publication(book,id) {
   const opposite=link(double,'opposite',word(double,136))
   const head=el('div','headword',title,opposite)
   const index=el('div','index')
-  for(const entry of page.articles) if (entry.subject!==double) {
+  for(const entry of page.articles) if (!prose && entry.subject!==double) {
     const {subject,roots}=entry
     const name=link(subject,'entry',word(subject,128))
     const mention=el('div','meaning',name)
     if(book.stock>=.38) mention.prepend(letter(roots[0]))
-    if (leading>.56 || roots.length===2) mention.append(note(subject,1))
+    if (!fragments && (leading>.56 || roots.length===2)) mention.append(note(subject,1))
     index.append(mention)
   }
   const lead=el('article','lead')
   const first=note(undefined,3)
   first.classList.add('opening')
   const impression=example(double,id)
-  if (axial) lead.append(head,el('div','column',first,impression,index))
+  // In running dictionaries example sentences are the index. The print
+  // interrupts the sentence rather than occupying its own display column.
+  if (prose) {
+    const sample=note(double)
+    sample.classList.add('sample')
+    const stop=sample.querySelectorAll('.stop')
+    const splice=stop[Math.floor(local()*(stop.length-1))]
+    const inline=impression.querySelector('.image')
+    inline.classList.add('inline')
+    splice.after(inline)
+    if(book.orbit<.45) lead.append(sample,head,first)
+    else lead.append(head,sample,first)
+  } else if (fragments) {
+    lead.append(head,index,first)
+  } else if (axial) lead.append(head,el('div','column',first,impression,index))
   else if (cut<.32) lead.append(index,head,impression,first)
   else if (cut<.61) lead.append(el('div','column',head,first),impression,index)
   else lead.append(head,el('div','column',index,first),impression)
-  if (cut<.32) lead.classList.add('definitions')
-  if (!axial && cut>=.61) lead.classList.add('centre')
+  if (!prose && !fragments && cut<.32) lead.classList.add('definitions')
+  if (!prose && !fragments && !axial && cut>=.61) lead.classList.add('centre')
   main.append(lead)
 
   const body=el('article','body'), families=new Map()
-  const concordance=book.pen<.3 ? el('div','concordance') : null
+  const concordance=book.pen<.3 && !prose && !fragments ? el('div','concordance') : null
   for(const {subject,paragraphs,roots,plate} of page.articles) {
     const title=el('h2','',link(subject,'entry',word(subject,248)))
     const formula=el('div','formula',...roots.map(letter))
     const paragraphsList=Array.from({length:paragraphs},()=>note(subject))
-    if(plate) {
+    if(prose) {
+      const exampleText=paragraphsList[0]
+      exampleText.classList.add('citation')
+      exampleText.prepend(...formula.children)
+    }
+    if (plate && !(fragments && subject===double)) {
       const image=example(subject,id)
       if(concordance) concordance.append(image)
       else paragraphsList.splice(Math.floor(local()*(paragraphs+1)),0,image)
@@ -140,24 +160,26 @@ export function publication(book,id) {
     const summary=el('summary','',word(48+book.pages[subject].use,84))
     summary.setAttribute('aria-label','Read a usage example')
     const details=el('details','',summary,note(id,3,subject,true))
-    const section=el('section','',title,formula,...paragraphsList,details)
+    const section=el('section','',title,...(prose?[]:[formula]),...paragraphsList,details)
+    if (fragments && subject===double) title.after(impression)
     const place=book.vocabulary[subject].indexOf(roots[0])
     if (place) section.classList.add('suffix')
     if (roots.length===2) section.classList.add('twin')
     section.style.setProperty('--indent',`${Math.round(4+local()*26)}%`)
     section.style.setProperty('--depth',`${Math.round(19+local()*35)}vw`)
-    const key=leading<.37 ? roots[0] : leading<.62 ? roots.length : subject
+    const key=prose || fragments ? subject : leading<.37 ? roots[0] : leading<.62 ? roots.length : subject
     if(!families.has(key)) families.set(key,el('div','family'))
     families.get(key).append(section)
   }
   for (const family of families.values()) {
     if(family.childElementCount>1) family.classList.add('together')
-    else if (inset>.36) family.classList.add('interlock')
+    else if (!prose && !fragments && inset>.36) family.classList.add('interlock')
     body.append(family)
     if(concordance && family.querySelector('.twin')) body.append(concordance)
   }
   main.append(body)
 
+  const terms=[...main.querySelectorAll('button.term')]
   function select(indices) {
     for (const i of indices) if (terms[i].getAttribute('aria-expanded')!=='true') terms[i].click()
   }

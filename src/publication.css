@@ -119,3 +119,33 @@ details .copy{margin-block:2em}
  .broad:not(.axial) .lead.centre figure{grid-column:1/-1}
  .broad .lead.centre .image{height:31vh}
 }
+.prose .lead,.fragments .lead{display:flex;flex-flow:column nowrap;align-items:stretch;gap:4vh;min-height:auto}
+.prose .headword,.fragments .headword{position:static;flex-flow:row wrap;align-items:center;justify-content:space-between}
+.prose .sample{font-size:clamp(28px,4.2vw,86px);gap:.16em .4em}
+.prose .inline{width:clamp(130px,30vw,460px);height:2.4em}
+.prose .citation{font-size:clamp(23px,2.7vw,58px)}
+.prose .citation .radical{font-size:2em}
+.fragments .headword{flex-direction:row-reverse}
+.fragments .opening{max-width:38em}
+@media(min-width:950px){
+ .prose .body section{display:flow-root}
+ .prose .body section>*+*{margin-block:2.6vw}
+ .prose .body .copy{margin-inline:0;display:block}
+ .prose .copy:not(.sample)>*{display:inline-flex;vertical-align:middle;margin-inline-end:var(--gap)}
+ .prose .body section figure{float:inline-start;margin:0 0 2em;margin-inline-end:3vw;width:var(--ratio)}
+ .prose .body section.suffix figure{float:inline-end;margin-inline:3vw 0}
+ .prose .body .image:not(.inline){height:clamp(180px,23vw,48vh)}
+ .prose section.twin h2{font-size:clamp(65px,12vw,220px)}
+ .prose .body details{clear:both}
+ .prose:not(.narrow) .family{margin-inline:0}
+ .fragments .body .family{margin-inline:0}
+ .fragments .body .family section{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5vh 1vw}
+ .fragments section h2{grid-column:1/-1}
+ .fragments section .formula{grid-column:span 3;align-self:start}
+ .fragments section figure{grid-column:1/-1}
+ .fragments .body section .copy{margin:0;grid-column:span 6}
+ .fragments .body section .copy:nth-child(odd){grid-column:span 4}
+ .fragments .body section .copy:nth-child(4n){grid-column:span 8}
+ .fragments section details{grid-column:1/-1}
+ .fragments .image{height:clamp(190px,24vw,50vh)}
+}
