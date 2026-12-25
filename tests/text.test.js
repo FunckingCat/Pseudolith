@@ -68,3 +68,21 @@ test('editions favour different phrase lengths, word orders and refrains',()=>{
   assert(Math.min(...verbFirst)<.3 && Math.max(...verbFirst)>.7)
   assert(Math.min(...nounEcho)<.2 && Math.max(...nounEcho)>.8)
 })
+
+test('a change in the air changes the report without renaming its neighbours',()=>{
+  for(let i=0;i<80;i++) {
+    const book=compose(`air/${i}`)
+    for (const [id,page] of book.pages.entries()) {
+      const peer=page.links[0], reports=[]
+      for(let phase=0;phase<3;phase++) {
+        const forecast=passage(book,id,0,peer,phase)
+        const [opening]=syntax(book,forecast)
+        const line=forecast.slice(0,opening.length)
+        assert(line.some(t=>t.id===peer))
+        assert(line.some(t=>t.id===48+book.pages[peer].fronts[phase].verb))
+        reports.push(forecast)
+      }
+      assert.notDeepEqual(reports[0],reports[1])
+    }
+  }
+})

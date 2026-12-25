@@ -1,72 +1,57 @@
-import { stream } from './score.js'
+import {stream} from './score.js'
 
-// A work lends its name and the action from its caption to a clause. Each
-// edition decides which one echoes, how to mark kinship and where to attach
-// the previous speaker and a quotation from the work's own sources.
-function grammar(seed) {
-  const r=stream(seed^0x74657874)
-  const density=r(), inversion=.05+.9*r()
-  const echo=r()<.5 ? 'NeN' : 'VeV'
-  const mark=r()<.5 ? 'mN' : 'Nm'
-  const before=r()<.5, quoteFirst=r()<.5
-  let forms=[['NV',1-inversion],['VN',inversion]]
-  for (const expand of [
-    s=>s.replace('N',mark),
-    s=>s.replace(echo[0],echo),
-    s=>before ? 'pS'+s : s+'Sp',
-    s=>quoteFirst ? 'QAq'+s : s+'qAQ'
-  ]) {
-    const chance=.05+.6*density+.3*r()
-    forms=forms.flatMap(([s,w])=>[[s,w*(1-chance)],[expand(s),w*chance]])
+// A report names a place, describes the wind there, then qualifies the
+// observation by comparing it to the local air or to the previous front.
+export function passage(book,id,paragraph,topic,phase=0) {
+  const {pages}=book, station=pages[id]
+  const hand=stream(pages[0].seed^0x736b79)
+  const inversion=.03+.94*hand(),echo=hand(),brevity=hand(),before=hand()<.5
+  const r=stream(station.seed+paragraph*277+(topic??-1)*7919)
+  const peers=station.links.filter(i=>i!==topic)
+  const order=[]
+  while (peers.length) order.push(...peers.splice(Math.floor(peers.length*r()),1))
+  if (topic===undefined) order.push(id)
+  else {
+    order.unshift(topic)
+    order.splice(2,0,topic)
   }
-  const offset=Math.floor(r()*9)
-  const particle=n=>55+(offset+n)%9
-  const patterns=forms.map(([s,weight])=>({
-    s,weight,shape:s.replace(/[SQ]/g,'N').replace('A','V').replace(/[a-z]/g,'P')
-  }))
-  return {patterns,particle}
-}
-
-export function passage(book,id,paragraph,topic) {
-  const {pages}=book, page=pages[id]
-  const {patterns,particle}=grammar(pages[0].seed)
-  const r=stream(page.seed+paragraph*277+(topic??-1)*7919)
-  const focus=topic??id, names=[focus]
-  const others=page.links.filter(j=>j!==focus)
-  while (others.length) names.push(...others.splice(Math.floor(r()*others.length),1))
-  // Lead with a cited title so even a short first column offers a reading.
-  if (topic===undefined) names.push(names.shift())
-  // A section returns to its heading after one or two other works.
-  const required=focus===id ? names.length : 3+Math.floor(r()*2)
-  if (focus!==id) {
-    names.splice(required-1,0,focus)
-    names.push(id)
-  }
-
-  const tokens=[], used=new Set()
-  const goal=16+Math.floor(r()*20)
-  // Reserve room for every citation in the lead. Once the list is spent,
-  // even a final nine-word clause starting at word 35 fits in 43 words.
-  const limit=Math.min(9,Math.floor(43/required))
-  let S=id
-  for (let i=0;i<required || tokens.length<goal;i++) {
-    const N=names[i%names.length], work=pages[N]
-    const joints=work.articles.filter(a=>a.subject!==S)
-    const joint=joints[Math.floor(r()*joints.length)], Q=joint.subject
-    const kin=N===id ? 0 : page.articles.find(a=>a.subject===N).marks.length
-    const words={N,V:48+work.use,S,Q,A:48+pages[Q].use,
-      m:particle(kin),e:particle(5),p:particle(6),q:particle(joint.marks.length>1 ? 7 : 8)}
-    // Weighted draw without replacement of syntactic shapes, not words.
-    let total=0, choice
-    for (const form of patterns) {
-      if (form.s.length>limit || used.has(form.shape) || words[form.s[0]]===tokens.at(-1)?.id) continue
-      total+=form.weight
-      if (r()*total<form.weight) choice=form
+  const needed=topic===undefined ? order.length : 3
+  const limit=Math.min(9,Math.floor(43/needed))
+  const goal=Math.floor(16+brevity*12+8*r())
+  const used=new Set(),words=[]
+  for(let i=0;i<needed || words.length<goal;i++) {
+    const place=order[i%order.length], remote=pages[place]
+    const here=station.fronts[phase], air=remote.fronts[phase]
+    const previous=remote.fronts[(phase+2)%3]
+    const values={N:place,V:48+air.verb,T:55+phase,
+      D:air.wind>here.wind ? 58 : 59, C:48+here.verb,
+      R:air.wind>previous.wind ? 60 : 61, P:48+previous.verb,
+      A:Math.abs(air.wind)>.54 ? 62 : 63}
+    // Inflect the observation, not the station name. Each register chooses
+    // whether comparisons lead or trail and which part carries emphasis.
+    const forms=[]
+    for (const verbFirst of [true,false]) {
+      const weight=verbFirst ? inversion : 1-inversion
+      for (const name of ['N','NT','NAN']) for (const state of ['V','AV','VRV']) {
+        if(name==='NAN' && state==='VRV') continue
+        const clause=verbFirst ? state+name : name+state
+        const refrain=name==='NAN' ? echo : state==='VRV' ? 1-echo : .7
+        for(const suffix of ['','RP','DC']) {
+          const form=suffix ? before ? suffix[1]+suffix[0]+clause : clause+suffix : clause
+          if(form.length>limit || values[form[0]]===words.at(-1)?.id) continue
+          const shape=form.replace(/[CP]/g,'V').replace(/[TDRA]/g,'p')
+          if(used.has(shape)) continue
+          if([...form].some((letter,k)=>k && values[letter]===values[form[k-1]])) continue
+          const cadence=Math.exp((4.7-form.length)*(brevity-.5)*3)
+          const score=weight*refrain*cadence*(suffix ? .05+Math.abs(values[suffix[1]]-values.V)/6 : .37+brevity)
+          forms.push({form,shape,rank:Math.log(r())/score})
+        }
+      }
     }
-    used.add(choice.shape)
-    for (const role of choice.s) tokens.push({id:words[role]})
-    tokens.at(-1).stop=true
-    S=N
+    const best=forms.reduce((a,b)=>a.rank>b.rank ? a : b)
+    used.add(best.shape)
+    for(const letter of best.form) words.push({id:values[letter]})
+    words.at(-1).stop=true
   }
-  return tokens
+  return words
 }

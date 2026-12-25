@@ -1,9 +1,9 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {pleat} from './pleat.js'
-import {cut as cutPaper} from './cut.js'
-import {stencil} from './stencil.js'
+import {cloud} from './cloud.js'
+import {gale} from './gale.js'
+import {plume} from './plume.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -13,27 +13,22 @@ function el(tag,cls,...contents) {
 }
 
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0xb1ad)
-  const local=stream(page.seed+187)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x2320)
+  const local=stream(page.seed+187), ink=book.ink
   const script=writing(el('canvas','').getContext('2d'),book)
-  const main=el('main','manual')
-  const surfaces=[]
-  const {ink,stock}=book
-  const hanging=r()<.27, broad=r(), cut=r(), seam=r(), bound=r()
+  const sky=el('canvas','sky'), main=el('main','weather',sky)
+  const hanging=r()<.28, wide=r(), gust=r(), fronts=r(), scale=r(), ridge=r()
+  const field=r()<.5 ? cloud : gale
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  main.style.setProperty('--pad',`max(18px,${2.5+5*r()}vw)`)
-  main.style.setProperty('--size',`clamp(20px,${1.7+r()*.7}vw,34px)`)
-  main.style.setProperty('--title',`clamp(66px,${8+13*book.pen}vw,290px)`)
-  main.style.setProperty('--space',`${.39+book.bend*.46}em`)
-  main.style.setProperty('--breadth',`${31+27*seam}%`)
-  main.style.setProperty('--angle',`${page.direction*(2+5*book.spread)}deg`)
-  if (broad<.32 && (bound<.26 || bound>=.8)) main.classList.add('vertical')
-  if (stock<.48) main.classList.add('scallop')
-  if (cut<.32) main.classList.add('loose')
-  const apertures=r(), annotations=r(), atlas=r()
-  if (annotations<.43) main.classList.add('annotated')
-  if (apertures<.51) main.classList.add('pierced')
-  if (book.orbit<.4) main.classList.add('endpaper')
+  main.style.setProperty('--pad',`max(18px,${2+6*r()}vw)`)
+  main.style.setProperty('--size',`clamp(20px,${1.45+r()*.8}vw,34px)`)
+  main.style.setProperty('--title',`clamp(70px,${11+16*scale}vw,32vh)`)
+  main.style.setProperty('--gutter',`${Math.round(23+24*wide)}%`)
+  main.style.setProperty('--gap',`${.39+book.bend*.46}em`)
+  if (hanging) main.classList.add('hanging')
+  if (wide<.34) main.classList.add('eastern')
+  if (fronts<.32) main.classList.add('frayed')
+  if (field===cloud) main.classList.add('dense')
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -57,186 +52,157 @@ export function publication(book,id) {
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
     return a
   }
-  let number=0
-  function note(target,limit=Infinity,source=id,clickable=true) {
-    const p=el('p','copy'),marked=new Set()
-    for (const token of passage(book,source,number++,target)) {
-      const address=token.id, mention=page.links.includes(address) && !marked.has(address) && marked.size<2
-      const text=word(address,52)
-      const run=mention && clickable ? link(address,'name',text) : el('span','term',text)
-      if (mention) marked.add(address)
-      p.append(run)
-      if (token.stop) {
-        run.classList.add('stop')
-        if (--limit<=0 && marked.size) break
-      }
-    }
+  // Recompose the actual sentences for a different front. Reading position,
+  // headings, disclosures and the controls themselves belong to the station.
+  const reports=[], trails=[]
+  function report(target,limit=Infinity,linked=true) {
+    const p=el('p','copy')
+    reports.push({p,target,limit,linked})
     return p
   }
-  function punch(mark) {
-    const stamp=el('canvas','punch')
-    stamp.width=stamp.height=120
-    script.sign(mark,60,60,109,ink,1,stamp.getContext('2d'))
-    return stamp
-  }
-  function plate(subject) {
-    const canvas=el('canvas','model')
-    surfaces.push({canvas,subject})
-    return canvas
+  function composeReport({p,target,limit,linked},index,phase) {
+    const marked=new Set(), fragment=document.createDocumentFragment()
+    const air=book.pages[target??id].fronts[phase]
+    let line=el('span','line'), j=0
+    for(const token of passage(book,id,index,target,phase)) {
+      const address=token.id, mention=linked && page.links.includes(address) && !marked.has(address) && marked.size<2
+      const text=word(address,52)
+      line.append(mention ? link(address,'name',text) : el('span','term',text))
+      if (mention) marked.add(address)
+      if (token.stop) {
+        const wave=Math.sin(j++*(.92+book.bend*2)+air.wind*3+index)
+        line.style.setProperty('--drift',`${(1+wave)*gust*17}%`)
+        fragment.append(line)
+        if (--limit<=0) break
+        line=el('span','line')
+      }
+    }
+    p.replaceChildren(fragment)
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,52)))
-  const title=el('h1','',word(id,372,ink,hanging))
-  const titleLeaf=el('div','title',title)
-  const dies=el('div','dies')
-  // The repeated cut at the edge of two patterns is their index entry.
-  for (const {subject,marks} of page.articles) {
-    const tag=link(subject,'tag',punch(marks[0]))
-    tag.append(word(subject,104))
-    if (annotations<.43 && marks.length>1) dies.append(el('div','gloss',tag,note(subject,1)))
-    else dies.append(tag)
-  }
-  const press=el('button','unfold',plate(id),el('span','tab',word(48+page.use,88)))
-  if (apertures<.51) press.firstChild.after(stencil(book,script,id))
-  press.type='button'
-  press.setAttribute('aria-label','Open the cutaway')
-  const specimen=el('div','specimen',press)
-  const inner=el('div','inner',...book.vocabulary[id].map(punch),note(page.links[0],3,id,false))
-  inner.id='inside'
-  press.setAttribute('aria-controls',inner.id)
-  specimen.append(inner)
-  const intro=note(undefined,2)
-  const companion=cut<.4 ? dies : intro, index=cut<.4 ? intro : dies
-  titleLeaf.insertBefore(companion,cut<.4 ? title : null)
+  const head=plume(word(id,390,ink,hanging),book,id)
+  const title=el('h1','',head.out)
+  const conditions=el('div','conditions')
+  const controls=page.fronts.map(({verb},i)=>{
+    const key=el('button','wind',word(55+i,90),word(48+verb,110))
+    key.type='button'
+    key.setAttribute('aria-label',['Current wind','Countercurrent','After the storm'][i])
+    key.onclick=()=>{
+      select(i,true)
+      key.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    conditions.append(key)
+    return key
+  })
   const lead=el('article','lead')
-  if (atlas>.68 && !hanging && annotations>.28) {
-    lead.classList.add('concertina')
-    lead.append(el('div','preface',title,intro),specimen,dies)
-  } else if (hanging) {
-    lead.classList.add('spine')
-    lead.append(title,el('div','front',index,specimen,companion))
-  } else if (seam<.32) {
-    lead.append(titleLeaf,specimen,index)
-  } else if (seam<.7) {
-    lead.classList.add('jacket')
-    lead.append(el('div','front',titleLeaf,index),specimen)
-  } else {
-    lead.classList.add('lap')
-    lead.append(index,specimen,titleLeaf)
+  const bulletin=report(undefined,2)
+  bulletin.classList.add('bulletin')
+  const call=link(page.links[0],'call',word(page.links[0],110))
+  const mast=el('div','mast',title,call)
+  const names=el('div','names')
+  for(const a of page.links.slice(1)) {
+    const referral=link(a,'referral',word(a,118))
+    if (wide>.6) referral.append(word(48+book.pages[a].use,52))
+    names.append(referral)
   }
+  if (fronts<.32) lead.append(conditions,mast,bulletin,names)
+  else if (ridge<.4) lead.append(names,conditions,mast,bulletin)
+  else lead.append(mast,conditions,names,bulletin)
+  if (hanging) mast.prepend(call)
+  if (gust<.36) lead.classList.add('drift')
   main.append(lead)
 
-  // Sheets cut from the same edge nest together. Sometimes a whole sheet
-  // carries one operation, sometimes several short entries share the fold.
-  const body=el('article','body'), groups=new Map()
-  const name=book.vocabulary[id], inserts=new Map()
-  const detached=bound>=.26 && bound<.53, stepped=bound>=.53 && bound<.8
-  if (detached) body.classList.add('proofs')
-  if (stepped) body.classList.add('stepped')
-  for(const [j,{subject,marks,plate:illustrated,paragraphs}] of page.articles.entries()) {
-    const target=book.pages[subject]
-    const start=name.indexOf(marks[0]), end=start+marks.length
-    const edge=bound<.26 ? marks[0] : j
-    if (!groups.has(edge)) groups.set(edge,el('div','folio'))
-    const folio=groups.get(edge)
-    const caption=link(subject,'legend',word(subject,220))
-    const heading=el('h2','',caption,...marks.map(punch))
-    const sheet=el('section','leaf')
-    const printed=el('div','printed',...Array.from({length:paragraphs},()=>note(subject)))
-    if (illustrated) {
-      const image=link(subject,'image',plate(subject))
-      const figure=el('figure','',image,el('figcaption','',word(48+target.use,68),word(subject,80)))
-      if (detached) {
-        // Pull the plates of one cut out of the prose. One long incision
-        // can run through several sheets; shorter ones share a proof strip.
-        if (!inserts.has(marks.length)) {
-          const strip=el('div','pullout')
-          inserts.set(marks.length,strip)
-          folio.append(strip)
-        }
-        figure.style.setProperty('--extent',`${Math.round(20+local()*26)}vw`)
-        inserts.get(marks.length).append(figure)
-      } else if (stepped) printed.children[Math.min(start,paragraphs-1)].before(figure)
-      else if (broad<.32 || target.direction<0 && broad<.71) printed.prepend(figure)
-      else printed.children[Math.floor(local()*paragraphs)].after(figure)
-    }
-    const summary=el('summary','',punch(marks.at(-1)),word(48+target.use,88))
-    summary.setAttribute('aria-label','Unfold construction note')
-    const technique=note(id,3,subject,false)
-    sheet.append(heading,printed,el('details','',summary,technique))
-    if (stepped) {
-      const shift=46/(name.length-1)
-      sheet.style.setProperty('--before',`${start*shift}%`)
-      sheet.style.setProperty('--after',`${(name.length-end)*shift}%`)
-    }
-    const tilt=(target.direction>0 ? 1 : -1)*(2+Math.floor(local()*9))
-    sheet.style.setProperty('--lip',`${Math.abs(tilt)}%`)
-    sheet.style.setProperty('--span',`${30+local()*26}%`)
-    if (tilt<0) sheet.classList.add('counter')
-    if (broad>.72) sheet.classList.add('full')
-    if (atlas>.68 && illustrated) sheet.classList.add('protrude')
-    if (marks.length>1) sheet.classList.add('repeated')
-    if (detached && stock>.55) folio.prepend(sheet)
-    else folio.append(sheet)
+  // An atmospheric imprint is not a thumbnail. The spelling of the place
+  // is pulled away from the contour in proportion to its wind speed.
+  function imprint(subject) {
+    const canvas=el('canvas','wake')
+    const shape=word(subject,240)
+    trails.push({canvas,shape,subject})
+    const image=link(subject,'image',canvas)
+    return el('figure','',image,el('figcaption','',word(subject,74)))
   }
-  for(const folio of groups.values()) {
-    if (!detached && folio.childElementCount>1) folio.classList.add('compound')
-    body.append(folio)
+  const body=el('article','body'), streams=new Map()
+  for(const {subject,plate,paragraphs} of page.articles) {
+    const remote=book.pages[subject]
+    const heading=el('h2','',link(subject,'station',word(subject,220)))
+    const section=el('section','',heading)
+    const text=Array.from({length:paragraphs},()=>report(subject))
+    if (plate) text.splice(Math.floor(local()*(paragraphs+1)),0,imprint(subject))
+    const summary=el('summary','',word(48+remote.use,74))
+    summary.setAttribute('aria-label','Read local observations')
+    section.append(...text,el('details','',summary,report(subject,3,false)))
+    const level=remote.fronts[0].wind
+    section.style.setProperty('--indent',`${Math.abs(level)*41}%`)
+    section.style.setProperty('--pause',`${5+local()*26}vh`)
+    if(level<0) section.classList.add('against')
+    if(ridge>.69) section.classList.add('crossing')
+    if(wide>.67 && !hanging) section.classList.add('high')
+    const bank=fronts>.69 ? Math.sign(level) : subject
+    if(!streams.has(bank)) streams.set(bank,el('div','current'))
+    streams.get(bank).append(section)
   }
+  if (fronts>.69 && streams.size===2) body.classList.add('divide')
+  body.append(...streams.values())
   main.append(body)
 
-  let opened=false, amount=0, start=0, from=0
-  function select(value,animate=false) {
-    opened=value
-    main.classList.toggle('open',opened)
-    press.setAttribute('aria-expanded',String(opened))
-    inner.hidden=!opened
-    from=amount
+  let phase=-1, wind=0, start=0, from=0
+  function select(index,animate=false) {
+    if(phase===index) return
+    phase=index
+    head.expose(page.fronts[index].wind)
+    main.dataset.wind=index
+    from=wind
     start=animate ? performance.now()/1000 : 0
-    if (!animate) amount=Number(opened)
+    if(!start) wind=page.fronts[phase].wind
+    controls.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===phase)))
+    reports.forEach((report,i)=>composeReport(report,i,index))
   }
-  select(false)
-  press.onclick=()=>{
-    select(!opened,true)
-    press.dispatchEvent(new Event('change',{bubbles:true}))
-  }
+  select(0)
   function paint(time,mouse) {
     if (start) {
-      const t=time ? Math.min(1,Math.max(0,(time-start)/.78)) : 1
-      amount=from+(Number(opened)-from)*t*t*(3-2*t)
-      if(t===1) start=0
+      const t=time ? Math.min(1,Math.max(0,(time-start)/1.22)) : 1
+      wind=from+(page.fronts[phase].wind-from)*t*t*(3-2*t)
+      if(t===1) {wind=page.fronts[phase].wind;start=0}
     }
-    for(const surface of surfaces) {
-      const {canvas,subject}=surface
-      const rect=canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height || rect.bottom<0 || rect.top>innerHeight) continue
-      const w=canvas.clientWidth,h=canvas.clientHeight
-      const ratio=Math.min(1.7,devicePixelRatio,1440/Math.max(w,h))
-      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+h)
-      const open=subject===id ? amount : time ? Math.max(0,1-Math.abs(drift)*1.6) : .74
-      if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
-        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
-        surface.stills=null
-      } else if (!time && surface.fixed===open) continue
-      surface.fixed=time ? null : open
-      const c=canvas.getContext('2d')
-      c.resetTransform()
-      c.clearRect(0,0,canvas.width,canvas.height)
-      // In reduced motion, turn the same two impressions over rather than
-      // rasterising the transparent folds again on every click.
-      if (!time && subject===id) {
-        surface.stills??=[]
-        if (surface.stills[open]) {
-          c.drawImage(surface.stills[open],0,0)
-          continue
+    const w=innerWidth,h=innerHeight, ratio=Math.min(1.4,devicePixelRatio)
+    const changed=sky.width!==Math.round(w*ratio) || sky.height!==Math.round(h*ratio)
+    if (changed) {
+      sky.width=Math.round(w*ratio);sky.height=Math.round(h*ratio)
+      sky.rest=null
+    }
+    if(time || changed || sky.still!==wind) {
+      const c=sky.getContext('2d')
+      c.setTransform(sky.width/w,0,0,sky.height/h,0,0)
+      const altitude=time ? Math.sin(scrollY/h*.79)*.18 : 0
+      if (!time && !phase && sky.rest) c.drawImage(sky.rest,0,0,w,h)
+      else {
+        field(c,book,id,w,h,wind,time,time ? [mouse[0],mouse[1]*.6+altitude] : [0,0])
+        if (!time && !phase) {
+          sky.rest=new OffscreenCanvas(sky.width,sky.height)
+          sky.rest.getContext('2d').drawImage(sky,0,0)
         }
       }
-      c.scale(canvas.width/w,canvas.height/h)
-      const render=book.vocabulary[subject][0]%2 ? cutPaper : pleat
-      render(c,book,subject,w,h,open,time,time ? [mouse[0],mouse[1]+drift*.36] : [0,0])
-      if (!time && subject===id) {
-        const still=new OffscreenCanvas(canvas.width,canvas.height)
-        still.getContext('2d').drawImage(canvas,0,0)
-        surface.stills[open]=still
+      sky.still=time ? null : wind
+    }
+    for (const trail of trails) {
+      const {canvas,subject,shape}=trail
+      const rect=canvas.getBoundingClientRect()
+      if (!rect.width || !rect.height || rect.bottom<0 || rect.top>h) continue
+      const width=canvas.clientWidth,height=canvas.clientHeight
+      if(canvas.width!==Math.round(width*ratio) || canvas.height!==Math.round(height*ratio)) {
+        canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
+      } else if(!time && trail.fixed===phase) continue
+      trail.fixed=time ? -1 : phase
+      const ctx=canvas.getContext('2d')
+      ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
+      ctx.clearRect(0,0,width,height)
+      const flow=book.pages[subject].fronts[phase].wind
+      const size=Math.min(height*.72,width*.68*shape.height/shape.width), span=size*shape.width/shape.height
+      for(let j=40;j>=0;j--) {
+        const t=j/40, y=height*.5+t*height*.22*Math.sin(time*.6+t*3+flow)
+        const x=width*.5+flow*width*.27*(t-.5)
+        ctx.globalAlpha=j ? .14*(1-t) : .93
+        ctx.drawImage(shape,x-span/2,y-size/2,span,size)
       }
     }
   }

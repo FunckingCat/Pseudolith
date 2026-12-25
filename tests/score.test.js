@@ -20,7 +20,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      // The shortest way back is computed only after cutting the patterns.
+      // The shortest way back is computed only after the stations exchange their readings.
       if (id) {
         assert(links.includes(pages[id].parent))
         assert.notEqual(pages[id].parent,id)
@@ -48,23 +48,28 @@ test('editions vary their breadth without forcing a numbered sequence', () => {
   assert(books.some(b=>b.pages.some((p,i)=>p.parent===0 && !b.pages.some(q=>q.parent===i))), 'Every introductory text forces a continuation')
 })
 
-test('all and only patterns sharing a die refer to each other',()=>{
-  const sizes=new Set()
-  for (let i=0;i<200;i++) {
-    const {pages,vocabulary}=compose(`cut/${i}`)
+test('stations exchange readings with nearby stations and report a change of state',()=>{
+  const winds=new Set()
+  for(let i=0;i<200;i++) {
+    const {pages,vocabulary}=compose(`air/${i}`)
     assert.equal(new Set(vocabulary.map(word=>word.join(','))).size,64)
     for (const [id,page] of pages.entries()) {
-      for (const j of pages.keys()) {
-        const common=vocabulary[id].filter(mark=>vocabulary[j].includes(mark))
-        assert.equal(page.links.includes(j),id!==j && common.length>0)
-        if(id===j || !common.length) continue
-        const joint=page.articles.find(a=>a.subject===j)
-        assert.deepEqual(joint.marks,common)
-        sizes.add(common.length)
+      assert.equal(page.fronts.length,3)
+      assert.equal(page.use,page.fronts[0].verb)
+      assert.notEqual(page.fronts[0].verb,page.fronts[1].verb)
+      for(const {wind,verb} of page.fronts) {
+        assert(wind>=-1 && wind<=1)
+        assert.equal(verb,Math.min(6,Math.floor((wind+1)*3.5)))
+        winds.add(verb)
+      }
+      for(const {subject} of page.articles) {
+        const peer=pages[subject]
+        assert(peer.links.includes(id))
+        assert(Math.abs(peer.x-page.x)<7)
       }
     }
   }
-  assert.deepEqual(sizes,new Set([1,2,3]))
+  assert.equal(winds.size,7)
 })
 
 test('publications vary article lengths and use only local references', () => {
@@ -78,7 +83,6 @@ test('publications vary article lengths and use only local references', () => {
       assert(page.articles.length>=3)
       assert(page.articles.some(a=>a.plate))
       for(const article of page.articles) {
-        if(article.marks.length>1) assert(article.plate)
         assert(article.paragraphs>=2)
       }
       editions.add(page.articles.map(a=>a.paragraphs).join('/'))
