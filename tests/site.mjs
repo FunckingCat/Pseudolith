@@ -202,7 +202,7 @@ async function checkTargets(frame) {
 async function artwork(page, id) {
   await page.locator(`body[data-page="${id}"] canvas`).first().waitFor()
   assert.equal(await text(page), '')
-  assert.equal(await page.locator('header, iframe, form, button:not(.lift)').count(), 0)
+  assert.equal(await page.locator('header, iframe, form, button').count(), 0)
   assert.equal(await page.locator('a:not([href])').count(), 0)
   await link(page).waitFor()
   await checkTargets(page)
@@ -346,14 +346,14 @@ async function sample(page, seed) {
   const cover = await shot()
   const scroll = () => frame.locator('body').evaluate(() => scrollY)
   await checkTargets(frame)
-  const lift=frame.locator('button.lift')
-  if (await lift.count()) {
-    await lift.press('Enter')
-    assert.equal(await lift.getAttribute('aria-pressed'),'true')
-    assert.equal(await current(frame),'0')
-    await lift.click()
-    assert.equal(await lift.getAttribute('aria-pressed'),'false')
-  }
+  const firstRef=frame.locator('.lead a').first()
+  const peek=frame.locator('canvas.preview')
+  await firstRef.focus()
+  await frame.locator('body').evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  await peek.waitFor({state:'visible'})
+  assert(await peek.evaluate(c=>c.width>1 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((n,i)=>i%4!==3 && n>80)),'No view into the selected reference')
+  assert.equal(await current(frame),'0','Focusing a reference changed the page')
+  await firstRef.evaluate(a=>a.blur())
   const gloss=frame.locator('details').first()
   if (await gloss.count()) {
     await gloss.locator('summary').click()

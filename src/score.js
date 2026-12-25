@@ -20,19 +20,19 @@ export function compose(phrase) {
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const night=pigments()<.36
-  const paper = color(0,10+int(15),night ? 5+int(8) : 89+int(9))
-  const ink = color(145+int(80),12+int(40),night ? 88+int(10) : 4+int(7))
-  const dye = color(22+int(55),76+int(19),night ? 62+int(13) : 32+int(17))
-  const foil = color(22+int(55),69+int(26),night ? 78+int(15) : 19+int(11))
+  const paper = color(0,38+int(40),2+int(5))
+  const ink = color(19+int(70),45+int(41),91+int(8))
+  const dye = color(28+int(91),78+int(22),60+int(17))
+  const foil = color(168+int(72),78+int(21),66+int(15))
   const angle=r()*Math.PI*2
-  const haze = color(-22,23,night ? 27 : 71)
+  const haze = color(5,58,11)
   const count=24+int(25)
   const {pages,vocabulary}=corpus(count,stream(key^0x75709))
   const rtl=r()<.45
   const scale=.7+r()*.8
-  const punched=pigments()<.46, embossed=pigments()<.42
-  const woven=pigments()<.19, threaded=pigments()<.31
+  const punched=pigments()<.44, woven=pigments()<.24
+  const field=Math.floor(pigments()*3)
+  const tilt=pigments()
   for (const [id,page] of pages.entries()) {
     const seed=int(2**32), grow=stream(seed)
     page.seed=seed
@@ -49,7 +49,7 @@ export function compose(phrase) {
       article.plate=j===1 || j>1 && grow()<.39
     }
   }
-  return {version:18,angle,scale,rtl,embossed,punched:!woven && punched,woven,threaded,haze,vocabulary,
+  return {version:18,angle,scale,rtl,field,tilt,punched:!woven && punched,woven,haze,vocabulary,
     pen,bend,spread,orbit,lean,paper,ink,dye,foil,pages}
 }
 

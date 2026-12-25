@@ -1,7 +1,6 @@
 import { stream } from './score.js'
 
 const {PI,sin,cos,min,max,floor}=Math
-const cache=new WeakMap()
 
 // Six decisions about where to enter and leave a band are the character.
 // A shared reed chooses which crossings are straight, knotted or doubled.
@@ -66,38 +65,4 @@ export function threads(book) {
     return {path,strokes,left,right,width:pitch}
   }
   return {cut:r(),ligature:book.pen>.6,baseline:.28+.35*book.bend,type:n=>letters[n]??=braid(n*29&63)}
-}
-
-// Use a real word as a punch card. Every pass samples a different course;
-// the two colours trade places wherever a weft thread crosses the warp.
-export function cloth(c,book,id,w,h,t,phase,script) {
-  const {seed}=book.pages[id]
-  if (!cache.has(c)) {
-    const card=document.createElement('canvas'),q=card.getContext('2d')
-    card.width=320;card.height=96
-    const count=book.vocabulary[id].length
-    const width=script.word(id,0,0,84,null,count,308)
-    script.word(id,(320-width)/2,48,84,'black',count,308,q)
-    cache.set(c,q.getImageData(0,0,320,96).data)
-  }
-  const data=cache.get(c),r=stream(seed+911)
-  const wave=.1+r()*.33,slope=(r()-.5)*.84,count=1+floor(r()**2*5)
-  const step=max(2.4,w/284,h/141), pitch=step*(.62+book.bend*.83)
-  const inks=[book.paper,book.haze,book.ink,book.foil,book.dye]
-  const passes=inks.map(()=>new Path2D())
-  for(let y=-pitch;y<h+pitch;y+=pitch) {
-    const v=y/h, drift=sin(phase*.56+v*4.6)*wave+t*.35
-    const row=floor(y/pitch)
-    for(let x=0;x<w;x+=step) {
-      const u=x/w, a=u*count+drift+v*slope
-      const j=floor((a+2)%1*320),k=floor(96*(v+sin(u*6+phase*.47)*.067))
-      const on=data[(k*320+j)*4+3]>90
-      const pick=(row+floor(x/step))&1
-      const ink=on ? 2+(pick ? 0 : row%3 ? 1 : 2) : pick && row%5===0 ? 1 : 0
-      if (!ink) continue
-      const shift=sin(a*8+row*.16)*step*.31
-      passes[ink].rect(x,y+shift,step*.94,pitch*(on ? .82 : .48))
-    }
-  }
-  for(let i=1;i<passes.length;i++) { c.fillStyle=inks[i];c.fill(passes[i]) }
 }
