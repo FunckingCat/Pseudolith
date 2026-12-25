@@ -17,16 +17,14 @@ export function publication(book,id) {
   const script=writing(el('canvas','').getContext('2d'),book)
   const main=el('main','archive')
   const surfaces=[]
-  const {stock,tone,ink}=book
+  const {stock,orbit,ink}=book
   const hanging=r()<.25, tight=r()<.44
   const side=r()<.5, grain=r(), pitch=r()
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  if (side) main.classList.add('reverse')
-  if (hanging) main.classList.add('hanging')
   main.style.setProperty('--pad',`max(18px,${2.5+5*r()}vw)`)
   main.style.setProperty('--width',`${Math.round(22+28*book.orbit)}%`)
   main.style.setProperty('--area',`${Math.round(29+32*grain)}vw`)
-  main.style.setProperty('--size',`clamp(18px,${1.4+pitch*.7}vw,28px)`)
+  main.style.setProperty('--size',`clamp(22px,${1.65+pitch*.7}vw,32px)`)
   main.style.setProperty('--gap',`${.39+book.bend*.4}em`)
   main.style.setProperty('--title',`clamp(60px,${7+12*book.pen}vw,285px)`)
   const tiles=new Map()
@@ -74,93 +72,110 @@ export function publication(book,id) {
     return canvas
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,52)))
-  const title=el('h1','',word(id,372,ink,hanging))
-  const lead=el('article','lead')
-  // Every overview is exposed twice. Peeling the front layer away changes
-  // the statement as well as the image behind the caption.
   const pair=[id,page.witness]
-  const switcher=el('button','reverse',word(48+page.use,56))
+  const title=el('h1','',word(id,372,ink,hanging))
+  const signature=link(page.witness,'signature',word(page.witness,96))
+  const switcher=el('button','reverse',...pair.map(subject=>capture(subject,'negative')))
   switcher.type='button'
-  const still=el('div','stereogram',...pair.map(subject=>capture(subject,'negative')))
-  const label=el('div','source',switcher,link(page.witness,'signature',word(page.witness,108)))
-  const account=el('div','account')
-  const alternatives=pair.map(source=>note(source===id ? page.witness : id,2,source))
-  const parallel=tone<.28 || (tone>=.52 && tone<.78)
-  if (parallel) {
-    account.classList.add('parallel')
-    account.append(...alternatives)
-  }
+  switcher.setAttribute('aria-label','Switch witness')
+  switcher.style.setProperty('--seam',`${Math.round(13+24*book.bend)}%`)
+  if (book.pen<.44) switcher.classList.add('cross')
+  const account=el('div','account',...pair.map((source,i)=>note(pair[1-i],2,source)))
   function select(index) {
     main.classList.toggle('other',!!index)
     switcher.setAttribute('aria-pressed',String(!!index))
-    switcher.setAttribute('aria-label',index ? 'Restore original view' : 'Switch witness')
-    if (parallel) alternatives.forEach((p,i)=>p.classList.toggle('selected',i===index))
-    else account.replaceChildren(alternatives[index])
   }
   select(0)
-  switcher.onclick=()=>{
-    select(Number(!main.classList.contains('other')))
-    switcher.dispatchEvent(new Event('change',{bubbles:true}))
+  switcher.onclick=()=>select(Number(!main.classList.contains('other')))
+
+  // Editors bind a name, evidence and testimony at different scales. A fold
+  // is either read across two leaves or as a continuous column of fragments.
+  const split=r(), opening=r(), exposure=r(), byVoice=r(), foot=r()
+  function bind(parts,across,weight=.5) {
+    if (parts.length===1) return parts[0]
+    const box=el('div',across ? 'fold' : 'stack',...parts)
+    if (across) box.style.setProperty('--share',`${Math.round(weight*100)}%`)
+    return box
   }
-  const credits=el('div','credits')
-  for(const record of page.articles) {
-    const subject=record.subject
-    const a=link(subject,record.shared ? 'concurrent' : 'byline',word(subject,112))
-    if (record.shared || stock<.21) a.prepend(capture(subject,'frame'))
-    credits.append(a)
+  const mast=bind(side ? [signature,title] : [title,signature],hanging || pitch<.35,.55)
+  mast.classList.add('mast')
+  const same=[], distant=[]
+  for(const {subject,shared} of page.articles) {
+    const a=link(subject,shared ? 'concurrent' : 'byline',word(subject,112))
+    if (shared || stock<.36) a.prepend(capture(subject,'frame'))
+    if (stock>.68 && !shared) distant.push(bind([a,note(subject,1)],false))
+    else (shared ? same : distant).push(a)
   }
-  const strip=el('div','strip',still,label)
-  if (tone<.28) {
-    main.classList.add('contact')
-    lead.append(credits,title,account,strip)
-  } else if (tone<.52) {
-    main.classList.add('poster')
-    lead.append(el('div','bill',strip,title),account,credits)
-  } else if (tone<.78) {
-    main.classList.add('journal')
-    lead.append(el('div','index',title,account,credits),strip)
-  } else {
-    main.classList.add('suspension')
-    lead.append(el('div','issue',title,credits),strip,account)
+  const peers=el('div','credits',...same)
+  const credits=el('div','credits',...distant)
+  if (stock<.48) peers.classList.add('panels')
+  if (byVoice<.37) account.classList.add('columns')
+  const intro=[mast,account], evidence=[switcher,peers]
+  if (distant.length) {
+    if (opening<.36) intro.unshift(credits)
+    else if (opening<.72) evidence.push(credits)
+    else intro.push(credits)
   }
+  if (exposure<.33) evidence.reverse()
+  // Bind a view to its own voice, or face the images with a separate digest.
+  if (split<.5) {
+    intro.splice(intro.indexOf(account),1,switcher)
+    evidence.splice(evidence.indexOf(switcher),1,account)
+  }
+  const first=bind(intro,orbit>.68 && intro.length===2,.36+.23*grain)
+  const second=bind(evidence,exposure>.68 && evidence.length===2,.37+.31*pitch)
+  const spread=bind(side && split<.5 ? [second,first] : [first,second],split>.27 && split<.86,.31+.38*book.spread)
+  const lead=el('article','lead',spread)
+  if (foot<.35) lead.classList.add('broadside')
   main.append(lead)
 
-  const body=el('article','body')
-  let witnesses
-  for(const [j,act] of page.articles.entries()) {
+  // Interleave the voices clause by clause, keep the two accounts facing
+  // each other, or collect all marginal testimony in a separate volume.
+  const body=el('article','body'), records=[], margin=[]
+  for (const [j,act] of page.articles.entries()) {
     const {subject}=act,target=book.pages[subject]
     const heading=el('h2','',link(subject,'legend',word(subject,180)))
-    const entry=el('section',act.shared ? 'testimony' : 'elsewhere',heading)
-    const transcript=el('div','transcript')
-    for (let k=0;k<act.paragraphs;k++) transcript.append(note(subject))
-    const other=note(undefined,3,subject)
-    for (const a of other.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
+    const own=Array.from({length:act.paragraphs},()=>note(subject))
+    const replies=Array.from({length:1+Number(act.shared)},()=>note(id,3,subject))
+    const aside=el('aside','response',link(subject,'signature',word(subject,88)),...replies)
     const summary=el('summary','',word(48+target.use,50))
     summary.setAttribute('aria-label','Read witness statement')
-    transcript.append(el('details','',summary,other))
-    entry.style.setProperty('--shift',`${Math.round(target.axis*31)}%`)
-    entry.style.setProperty('--crop',`${Math.round(17+local()*39)}vw`)
-    if (j%2) entry.classList.add('odd')
+    const additional=note(undefined,3,subject)
+    for (const a of additional.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
+    aside.append(el('details','',summary,additional))
+    let figure
     if (act.plate || act.inset) {
-      entry.classList.add('illustrated')
       const image=link(subject,'image',capture(subject,'exposure'))
       const caption=el('figcaption','',word(subject,60),word(target.witness,52))
-      const figure=el('figure','',image,caption)
-      if (act.shared && tone<.5) entry.prepend(figure)
-      else if (grain<.46) transcript.firstChild.after(figure)
-      else entry.append(figure)
+      figure=el('figure','',image,caption)
+      figure.style.setProperty('--crop',`${Math.round(18+local()*41)}vw`)
     }
-    if (stock>.48 && !tight && (tone<.28 || tone>.78)) entry.classList.add('paired')
-    if (target.direction<0) heading.after(transcript)
-    else entry.append(transcript)
-    if (tight && act.shared && page.links.length>3) {
-      if (!witnesses) {
-        witnesses=el('div','witnesses')
-        body.append(witnesses)
-      }
-      witnesses.append(entry)
-    } else body.append(entry)
+    const entry=el('section',act.shared ? 'testimony' : 'elsewhere',heading)
+    if (byVoice<.32) {
+      if (figure) aside.prepend(figure)
+      margin.push(aside)
+      entry.append(...own)
+    } else if (byVoice<.7 || act.shared && tight) {
+      if (figure) own.splice(target.direction>0 ? 1 : 0,0,figure)
+      const transcript=bind(own,false)
+      const parts=target.direction<0 ? [transcript,aside] : [aside,transcript]
+      entry.append(bind(parts,true,.29+target.axis*.56))
+    } else {
+      if (figure) own.splice(Math.floor(local()*own.length),0,figure)
+      own.splice(j%2 ? 1 : 2,0,aside)
+      entry.classList.add('exchange')
+      entry.append(...own)
+    }
+    if (foot>.65 && j%2) entry.classList.add('offset')
+    records.push(entry)
   }
+  if (margin.length) {
+    const chapters=bind(records,false), notes=bind(margin,false)
+    body.append(bind(side ? [chapters,notes] : [notes,chapters],true,.33+.34*book.pen))
+  } else if (tight && byVoice>=.7) {
+    const left=records.filter((_,i)=>!(i%2)),right=records.filter((_,i)=>i%2)
+    body.append(bind([bind(left,false),bind(right,false)],true,.33+.34*book.orbit))
+  } else body.append(...records)
   main.append(body)
 
   function paint(time,mouse) {
@@ -168,7 +183,6 @@ export function publication(book,id) {
       const {canvas,subject}=image
       const rect=canvas.getBoundingClientRect()
       if (!rect.width || !rect.height || rect.bottom<0 || rect.top>innerHeight) continue
-      if (time && image.painted && canvas.classList.contains('negative') && getComputedStyle(canvas).opacity==='0') continue
       const w=canvas.clientWidth,h=canvas.clientHeight
       const ratio=Math.min(1.5,devicePixelRatio,1280/Math.max(w,h))
       if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
@@ -176,7 +190,7 @@ export function publication(book,id) {
       }
       const fixed=!time || canvas.classList.contains('frame')
       if (fixed && image.fixed && image.w===w && image.h===h) continue
-      image.painted=true;image.fixed=fixed;image.w=w;image.h=h
+      image.fixed=fixed;image.w=w;image.h=h
       const c=canvas.getContext('2d')
       c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
       const t=book.pages[subject].axis

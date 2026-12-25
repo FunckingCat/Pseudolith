@@ -190,7 +190,7 @@ async function replay(page) {
 }
 
 async function checkTargets(frame) {
-  const usable = await frame.locator('a').evaluateAll(nodes => {
+  const usable = await frame.locator('a,button,summary').evaluateAll(nodes => {
     const boxes = nodes.map(a => a.getBoundingClientRect())
     const height=document.body.scrollHeight
     return height>innerHeight*2 && !document.querySelector('nav,[data-fork],[data-last-stop]') &&
@@ -298,8 +298,10 @@ async function exported(files, id, viewport) {
           const swap=page.locator('button.reverse')
           const testimony=page.locator('.account')
           const before=await testimony.screenshot()
+          const photo=await swap.screenshot()
           await swap.tap()
           assert.equal(await swap.getAttribute('aria-pressed'),'true')
+          assert(!photo.equals(await swap.screenshot()),'The visible split did not move')
           assert(!before.equals(await testimony.screenshot()),'The second account repeated the first')
           await swap.tap()
           assert.equal(await swap.getAttribute('aria-pressed'),'false')

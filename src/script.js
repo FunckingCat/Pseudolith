@@ -1,12 +1,53 @@
 import {stream} from './score.js'
+import {dies} from './dies.js'
+import {branch} from './branch.js'
 
 const {PI, sin, cos, abs, min, max, hypot, floor} = Math
 const mix = (a,b,t) => a+(b-a)*t
 const along = (a,b,t) => [mix(a[0],b[0],t),mix(a[1],b[1],t)]
 
+// Some editions bind the root and its modifiers in a single type body;
+// others space out every component. Open the pairs in small running text.
+export function writing(c,book) {
+  const r=stream(book.pages[0].seed^0x7465), hand=r()
+  if (hand<.19) return cursive(c,book)
+  const stamp=hand<.43 ? branch(book) : dies(book)
+  const paired=r()<.46, head=r()<.5, width=.68+.32*r(), gap=.03+.18*r()
+  const pitch=r(), shift=r()-.5
+  function sign(id,x,y,size,color,opacity=1,ctx=c) {
+    ctx.save();ctx.globalAlpha*=opacity
+    stamp(ctx,id,x,y,size,color)
+    ctx.restore()
+    return size
+  }
+  function word(id,x,y,size,color,count=4,limit=count*size,ctx=c) {
+    if (!count || size<=0 || limit<=0) return 0
+    const letters=book.vocabulary[id], units=[]
+    let span=0
+    for (let i=0;i<count;) {
+      const n=paired && size>56 && (i || !head) && i+1<count ? 2 : 1
+      const scale=n===2 ? .48 : (i===0 ? 1 : .73+.27*pitch)
+      const advance=scale*width
+      for (let j=0;j<n;j++,i++) units.push({
+        token:letters[i]??((id+i*13)&63),
+        u:span+advance/2, v:n===2 ? .51*(j-.5) : shift*(1-scale),scale
+      })
+      span+=advance+(i<count ? gap : 0)
+    }
+    const h=min(size,limit/span)
+    if (color) {
+      ctx.save();ctx.translate(x,y);ctx.scale(h*width,h)
+      for (const {token,u,v,scale} of units) stamp(ctx,token,(book.rtl ? span-u : u)/width,v,scale,color)
+      ctx.restore()
+    }
+    return h*span
+  }
+  return {sign,word}
+}
+
 // One flywheel per hand. The pen swings around a shifting axle, coasts
 // through the join and takes the next impulse without leaving the sheet.
-export function writing(c,book) {
+function cursive(c,book) {
   const {pen,bend,spread,orbit,rtl,vocabulary}=book
   const r=stream(book.pages[0].seed^0x20ac)
   const axis=(r()-.5)**3*4*PI, lean=(r()-.5)*.84, step=r()

@@ -55,7 +55,7 @@ function develop(link,next,seed) {
     return `polygon(${list.join(',')})`
   }
   const stages=Array.from({length:11},(_,i)=>({clipPath:mask(i/10)}))
-  next.main.querySelector('.stereogram').animate([{transform:'scale(1.3)',filter:'contrast(3) saturate(.1)'},
+  next.main.querySelector('button.reverse').animate([{transform:'scale(1.3)',filter:'contrast(3) saturate(.1)'},
     {transform:'none',filter:'none'}],timing)
   return layer.animate(stages,timing)
 }
