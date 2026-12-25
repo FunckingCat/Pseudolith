@@ -79,10 +79,30 @@ export function publication(book,id) {
   const ticket=link(page.links[0],'admit',word(page.links[0],110))
   const intro=note(undefined,1+Math.floor(book.bend*3))
   const weight=.71+book.orbit*.68
+  const score=stream(book.pages[0].seed^0xad1a)
+  const scene=score(), dialogue=score(), solo=score(), width=score()
+  const order=page.articles.slice().sort((a,b)=>book.pages[a.subject].use-book.pages[b.subject].use)
+  const chorus=scene<.31, rehearsal=scene>.72
+  const parallel=dialogue>.65 && !wide
+  if (chorus) main.classList.add('chorus')
+  if (rehearsal) main.classList.add('rehearsal')
+  if (dialogue<.32) main.classList.add('exchange')
+  if (parallel) main.classList.add('parallel')
+  main.style.setProperty('--seats',Math.min(page.links.length,2+Math.floor(width*4)))
   for (const target of page.links) {
     const item=link(target,'role',word(target,92))
     item.style.setProperty('--weight',`${weight*(.67+book.pages[target].water*.89)}em`)
-    acts.append(item)
+    if (chorus) {
+      const portrait=performer(target,'performer')
+      item.prepend(portrait)
+    }
+    if (rehearsal) {
+      const speaking=el('div','speech',item)
+      const line=note(target,1)
+      for (const a of line.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
+      if (target%3!==0 || solo>.5) speaking.append(line)
+      acts.append(speaking)
+    } else acts.append(item)
   }
   // The target of a linked name is also an understudy. It takes over the
   // performance at focus; the cast switch invites everyone on stage.
@@ -97,7 +117,14 @@ export function publication(book,id) {
   }
   venue.append(toggle)
   const theatre=el('div','theatre',venue,ticket)
-  if (play<.25) {
+  if (chorus) {
+    const top=el('div','chorus-head',title,ticket)
+    if (backdrop<.4) lead.append(acts,top,venue,intro)
+    else lead.append(top,acts,intro,venue)
+  } else if (rehearsal) {
+    const column=el('div','stage-wing',theatre,title)
+    lead.append(...(reverse ? [column,acts] : [acts,column]),intro)
+  } else if (play<.25) {
     main.classList.add('process')
     lead.append(acts,el('div','canopy',title,theatre),intro)
   } else if (play<.5) {
@@ -112,16 +139,25 @@ export function publication(book,id) {
   }
   main.append(lead)
   const body=el('article','body')
-  for(const [j,act] of page.articles.entries()) {
+  const company=dialogue<.32 ? order : page.articles
+  for(const [j,act] of company.entries()) {
     const {subject}=act,target=book.pages[subject]
-    const heading=el('h2','',link(subject,'artist',word(subject,182,palette[target.use%3])))
+    const heading=el('h2','',link(subject,'artist',word(subject,182,palette[target.use%3],rehearsal && vertical)))
     const bio=el('div','bio')
     const size=1+Math.floor(target.water*2)
     const entry=el('section','appearance',heading)
     entry.style.setProperty('--indent',`${Math.round(target.axis*35)}%`)
     entry.style.setProperty('--slope',`${target.direction*(2+5*local())}deg`)
     entry.style.setProperty('--size',`${Math.round(22+local()*26)}vw`)
-    for(let i=0;i<act.paragraphs;i++) bio.append(note(subject))
+    for(let i=0;i<act.paragraphs;i++) {
+      if (dialogue<.32) {
+        // The act is a conversation: a speaker and the previous speaker's
+        // response are printed together, even across a change of cast.
+        const source=i%2 ? company.at(j-1).subject : subject
+        const cue=link(source,'cue',word(source,84))
+        bio.append(el('div',i%2 ? 'line reply' : 'line',cue,note(source)))
+      } else bio.append(note(subject))
+    }
     if (rhythm<.6 && size>1) {
       const summary=el('summary','',word(48+target.use,50))
       summary.setAttribute('aria-label','Read performance notes')
@@ -129,20 +165,26 @@ export function publication(book,id) {
       for(const a of more.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
       bio.append(el('details','',summary,more))
     }
-    const isolate=act.plate || act.inset || mass>.8
+    const isolate=act.plate || act.inset || mass>.8 || rehearsal
     if (isolate) {
       const a=link(subject,'image',performer(subject,'performer'))
       const caption=el('figcaption','',word(subject,60),word(48+target.use,42))
       const figure=el('figure','',a,caption)
-      if ((j+target.use)%3===0) entry.prepend(figure)
+      if (chorus || dialogue<.32) {
+        bio.children[Math.floor(local()*act.paragraphs)].after(figure)
+      } else if ((j+target.use)%3===0) entry.prepend(figure)
       else entry.append(figure)
       entry.classList.add('portrait')
     }
     if (backdrop<.4 && j%2 || backdrop>.75 && target.direction>0) entry.classList.add('tinted')
-    if (local()<spacing) entry.classList.add('paired')
+    if (local()<spacing && !chorus && dialogue>=.32) entry.classList.add('paired')
     if (act.inset) heading.after(bio)
     else entry.append(bio)
-    body.append(entry)
+    if (solo<.41 && j%2===0) entry.classList.add('aside')
+    if (parallel && j%3!==2) {
+      if (j%3===0) body.append(el('div','duet'))
+      body.lastElementChild.append(entry)
+    } else body.append(entry)
   }
   main.append(body)
 

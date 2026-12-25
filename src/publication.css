@@ -113,3 +113,56 @@ summary::-webkit-details-marker{display:none}
  .process .admit{margin:0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.chorus .acts{display:grid;grid-template-columns:repeat(var(--seats),minmax(0,1fr));gap:4vh 1vw;align-items:end}
+.chorus .role{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1vw;justify-items:start;padding-block-end:.5em;font-size:clamp(18px,2.4vw,36px)}
+.chorus .role .performer{grid-column:1/-1;width:100%;height:clamp(100px,calc(70vw / var(--seats)),400px)}
+.chorus .role:nth-child(even){transform-origin:top}
+.chorus .role:nth-child(even) .performer{height:clamp(90px,calc(45vw / var(--seats)),360px)}
+.chorus-head{display:flex;align-items:center;gap:4vw;justify-content:space-between}
+.chorus-head h1{max-width:70%;font-size:clamp(54px,10vw,190px)}
+.chorus-head h1 .down{max-height:28vh}
+.chorus .lead>.copy{width:min(90%,57em);justify-self:var(--side)}
+.chorus .venue{height:clamp(240px,36vw,720px);background:var(--accent);border-radius:50% / 12%}
+.chorus .bio figure{margin-inline:0;width:100%}
+.chorus .appearance{padding-block:calc(var(--air)*.62)}
+.chorus .appearance:not(.tinted){border-block-start:2px solid}
+.rehearsal .lead{display:grid;grid-template-columns:1fr 1fr;gap:4vw}
+.rehearsal .lead>.copy{grid-column:1/-1;max-width:54em}
+.rehearsal .acts{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:start}
+.rehearsal .acts .speech{padding:1.75vw 0;border-block-start:2px solid}
+.rehearsal .role{font-size:clamp(24px,3.8vw,60px);border:0}
+.speech p{margin-block-start:1em;font-size:clamp(16px,1.3vw,25px)}
+.speech:nth-child(even){margin-inline-start:13%}
+.stage-wing{position:sticky;top:2vh;display:flex;flex-direction:column;gap:1em}
+.stage-wing .venue{height:clamp(290px,48vh,640px)}
+.stage-wing h1{font-size:9vw;order:-1}
+.stage-wing h1 .down{max-height:23vh}
+.line,.cue{display:flex;flex-wrap:wrap;gap:1.4em}
+.line{width:85%;align-items:start}
+.cue{width:fit-content;font-size:1.6em;padding:.35em .69em;background:var(--accent);border-radius:100%}
+.tinted .cue{background:var(--paper)}
+.reply{margin-inline-start:auto;justify-content:end}
+.reply .copy{justify-content:end}
+.exchange .bio figure{width:71%;margin-inline:auto}
+.duet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.duet section{min-width:0;padding-inline:3.3vw}
+.duet .paired .bio{grid-template-columns:minmax(0,1fr)}
+.duet h2{font-size:4.5vw}
+.duet .image{height:calc(var(--size)*.75)}
+.appearance.aside:not(.tinted){padding-inline-start:calc(var(--indent) + var(--pad))}
+@media(max-width:740px){
+ .chorus .acts{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ .chorus .role{font-size:17px}
+ .chorus-head h1{max-width:60%}
+ .rehearsal .lead{display:flex;flex-direction:column}
+ .stage-wing{position:static;order:-1}
+ .stage-wing .theatre{display:flex;flex-direction:column}
+ .stage-wing .admit{order:-1}
+ .stage-wing .venue{height:68vw}
+ .stage-wing h1{font-size:13vw}
+ .speech p{margin-block:.5em}
+ .duet{display:block}
+ .duet h2{font-size:10vw}
+ .duet .image{height:59vw}
+ .appearance.aside:not(.tinted){padding-inline:var(--pad)}
+}
