@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],indices=[]) {
+function show(id,position=0,next=publication(book,id),notes=[],locked=false) {
   turn?.cancel()
   turn=null
   current=next
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  current.select(indices)
+  current.select(locked)
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,37 +33,39 @@ function show(id,position=0,next=publication(book,id),notes=[],indices=[]) {
   draw()
 }
 
-// A reply arrives in separate passes; the borrowed ink settles first.
-function deliver(link,next,seed) {
+// The sightline of the selected word becomes the axis of the next mirror.
+function reflect(link,next,offset) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const timing={duration:600,easing:'cubic-bezier(.3,.17,.22,1)'}
-  const sign=seed%2 ? 1 : -1
-  for(const [i,node] of next.main.querySelectorAll('.lead .impression, .lead .copy, .heading, .back').entries()) {
-    const rect=node.getBoundingClientRect()
-    const x=box.left-rect.left,y=box.top-rect.top
-    const off=(i%2 ? -1 : 1)*sign
-    node.animate([{translate:`${x}px ${y}px`,rotate:`${off*23}deg`,scale:'.28'},
-      {translate:`${off*6}vw ${i%3*3}vh`,rotate:`${off*5}deg`,scale:'1',offset:.39},
-      {translate:'0px 0px',rotate:'0deg',scale:'1',offset:.94},
-      {translate:'0px 0px',rotate:'0deg',scale:'1'}],timing)
+  const timing={duration:600,easing:'cubic-bezier(.36,.03,.19,1)'}
+  const x=box.left+box.width*.5,y=box.top+box.height*.5
+  const side=Math.sign(offset)
+  const title=next.main.querySelector('h1')
+  const dest=title.getBoundingClientRect()
+  const delta=`translate(${x-dest.left-dest.width/2}px,${y-dest.top-dest.height/2}px)`
+  title.animate([{transform:`${delta} scale(.25)`},{transform:'none',offset:.91},{transform:'none'}],timing)
+  const surface=next.main.querySelector('.reflection')
+  surface.style.transformOrigin=`${x}px ${y}px`
+  surface.animate([{transform:`scale(2.7) rotate(${offset}rad)`},{transform:'none'}],timing)
+  const split=t=>{
+    const dx=innerWidth*t*1.5,dy=innerHeight*t*1.5
+    return `polygon(${x-dx}px ${y-side*dy}px, ${x+dx}px ${y-side*dy}px, ${x+dx}px ${y+side*dy}px,${x-dx}px ${y+side*dy}px)`
   }
-  return layer.animate([{opacity:0,translate:`${sign*32}vw 0px`,rotate:`${sign*8}deg`},
-    {opacity:.94,translate:'0px 0px',rotate:'0deg',offset:.57},
-    {opacity:1,translate:'0px 0px',rotate:'0deg'}],timing)
+  return layer.animate([{clipPath:split(0),opacity:.1},{clipPath:split(.34),opacity:.87,offset:.46},
+    {clipPath:split(1),opacity:1}],timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),indices:current.readings()},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),locked:current.main.classList.contains('resolved')},'')
   if (!reduced.matches) {
-    turn=deliver(link,next,book.pages[target].seed)
+    turn=reflect(link,next,book.pages[Number(document.body.dataset.page)].articles.find(a=>a.subject===target).offset)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -81,12 +83,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.indices)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.locked)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.readings())
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.main.classList.contains('resolved'))
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {

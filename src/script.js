@@ -3,7 +3,6 @@ import {counter} from './counter.js'
 import {orbit} from './orbit.js'
 import {mark} from './mark.js'
 
-// A short signature and the quoted name share their first strokes.
 export function writing(c,book) {
   const r=stream(book.pages[0].seed^0x24b)
   const hand=r()

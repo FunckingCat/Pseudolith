@@ -20,7 +20,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      // The shortest way back is computed only after the exchange.
+      // The shortest way back is computed only after intersecting the views.
       if (id) {
         assert(links.includes(pages[id].parent))
         assert.notEqual(pages[id].parent,id)
@@ -48,28 +48,25 @@ test('editions vary their breadth without forcing a numbered sequence', () => {
   assert(books.some(b=>b.pages.some((p,i)=>p.parent===0 && !b.pages.some(q=>q.parent===i))), 'Every introductory text forces a continuation')
 })
 
-test('a reply keeps its quoted layers and each reference is reciprocal',()=>{
-  const counts=new Set()
+test('a pair of projections links exactly when they share a field of view',()=>{
+  const directions=new Set()
   for(let i=0;i<200;i++) {
-    const {pages,vocabulary}=compose(`letter/${i}`)
+    const {pages,vocabulary}=compose(`sightline/${i}`)
     assert.equal(new Set(vocabulary.map(word=>word.join(','))).size,64)
     for (const [id,page] of pages.entries()) {
-      assert.equal(page.layers.at(-1),id)
-      assert.equal(new Set(page.layers).size,page.layers.length)
-      assert(page.layers.length<=4)
-      for(const source of page.copies) {
-        assert(page.links.includes(source))
-        assert(pages[source].sent<page.sent)
-        assert(page.layers.includes(source) || page.copies.length>3)
+      for(const [j,other] of pages.entries()) {
+        if(id===j)continue
+        const angle=other.angle-page.angle
+        const offset=Math.atan2(Math.sin(angle),Math.cos(angle))
+        assert.equal(page.links.includes(j),Math.abs(offset)<=(page.arc+other.arc)/2)
+        if(!page.links.includes(j))continue
+        const part=page.articles.find(a=>a.subject===j)
+        assert(Math.abs(part.offset-offset)<1e-10)
+        directions.add(Math.sign(part.offset))
       }
-      for (const other of page.links) {
-        assert(pages[other].links.includes(id))
-        assert(pages[other].copies.includes(id) || page.copies.includes(other))
-      }
-      counts.add(page.layers.length)
     }
   }
-  assert.equal(counts.size,4)
+  assert.deepEqual(directions,new Set([-1,1]))
 })
 
 test('publications vary article lengths and use only local references', () => {

@@ -1,7 +1,7 @@
 import {stream} from './score.js'
 
-// A salutation names the source or a respondent. A quotation can bring
-// the name of the sender back into the same sentence.
+// A caption starts with the side of the mirror that holds the other
+// inscription. Its second clause contrasts the two viewing angles.
 export function passage(book,id,paragraph,topic) {
   const {pages}=book, entry=pages[id]
   const hand=stream(pages[0].seed^0x736b79)
@@ -21,7 +21,7 @@ export function passage(book,id,paragraph,topic) {
   const used=new Set(),words=[]
   for(let i=0;i<needed || words.length<goal;i++) {
     const place=order[i%order.length], remote=pages[place]
-    const relation=place===id ? 0 : entry.copies.includes(place) ? 2 : 1
+    const relation=place===id ? 0 : entry.articles.find(a=>a.subject===place).offset<0 ? 2 : 1
     const other=order[(i+1)%order.length]
     const values={L:relation===2 ? 55 : 56,N:place,V:48+remote.use,T:55+relation,
       D:58+Number(before),C:48+entry.use,
