@@ -1,8 +1,9 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {scan} from './scan.js'
-import {shadow} from './shadow.js'
+import {pleat} from './pleat.js'
+import {cut as cutPaper} from './cut.js'
+import {stencil} from './stencil.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -12,21 +13,27 @@ function el(tag,cls,...contents) {
 }
 
 export function publication(book,id) {
-  const page=book.pages[id], r=stream(book.pages[0].seed^0x650)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0xb1ad)
   const local=stream(page.seed+187)
   const script=writing(el('canvas','').getContext('2d'),book)
-  const main=el('main','archive')
+  const main=el('main','manual')
   const surfaces=[]
-  const {stock,orbit,ink}=book
-  const hanging=r()<.25, tight=r()<.44
-  const side=r()<.5, grain=r(), pitch=r()
+  const {ink,stock}=book
+  const hanging=r()<.27, broad=r(), cut=r(), seam=r(), bound=r()
   main.dir=book.rtl ? 'rtl' : 'ltr'
   main.style.setProperty('--pad',`max(18px,${2.5+5*r()}vw)`)
-  main.style.setProperty('--width',`${Math.round(22+28*book.orbit)}%`)
-  main.style.setProperty('--area',`${Math.round(29+32*grain)}vw`)
-  main.style.setProperty('--size',`clamp(22px,${1.65+pitch*.7}vw,32px)`)
-  main.style.setProperty('--gap',`${.39+book.bend*.4}em`)
-  main.style.setProperty('--title',`clamp(60px,${7+12*book.pen}vw,285px)`)
+  main.style.setProperty('--size',`clamp(20px,${1.7+r()*.7}vw,34px)`)
+  main.style.setProperty('--title',`clamp(66px,${8+13*book.pen}vw,290px)`)
+  main.style.setProperty('--space',`${.39+book.bend*.46}em`)
+  main.style.setProperty('--breadth',`${31+27*seam}%`)
+  main.style.setProperty('--angle',`${page.direction*(2+5*book.spread)}deg`)
+  if (broad<.32) main.classList.add('vertical')
+  if (stock<.48) main.classList.add('scallop')
+  if (cut<.32) main.classList.add('loose')
+  const apertures=r(), annotations=r(), atlas=r()
+  if (annotations<.43) main.classList.add('annotated')
+  if (apertures<.51) main.classList.add('pierced')
+  if (book.orbit<.4) main.classList.add('endpaper')
   const tiles=new Map()
   function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
@@ -51,12 +58,12 @@ export function publication(book,id) {
     return a
   }
   let number=0
-  function note(target,limit=Infinity,source=id) {
+  function note(target,limit=Infinity,source=id,clickable=true) {
     const p=el('p','copy'),marked=new Set()
     for (const token of passage(book,source,number++,target)) {
       const address=token.id, mention=page.links.includes(address) && !marked.has(address) && marked.size<2
       const text=word(address,52)
-      const run=mention ? link(address,'name',text) : el('span','term',text)
+      const run=mention && clickable ? link(address,'name',text) : el('span','term',text)
       if (mention) marked.add(address)
       p.append(run)
       if (token.stop) {
@@ -66,137 +73,149 @@ export function publication(book,id) {
     }
     return p
   }
-  function capture(subject,cls) {
-    const canvas=el('canvas',cls)
+  function punch(mark) {
+    const stamp=el('canvas','punch')
+    stamp.width=stamp.height=120
+    script.sign(mark,60,60,109,ink,1,stamp.getContext('2d'))
+    return stamp
+  }
+  function plate(subject) {
+    const canvas=el('canvas','model')
     surfaces.push({canvas,subject})
     return canvas
   }
   if (id) main.append(link(page.parent,'back',word(page.parent,52)))
-  const pair=[id,page.witness]
   const title=el('h1','',word(id,372,ink,hanging))
-  const signature=link(page.witness,'signature',word(page.witness,96))
-  const switcher=el('button','reverse',...pair.map(subject=>capture(subject,'negative')))
-  switcher.type='button'
-  switcher.setAttribute('aria-label','Switch witness')
-  switcher.style.setProperty('--seam',`${Math.round(13+24*book.bend)}%`)
-  if (book.pen<.44) switcher.classList.add('cross')
-  const account=el('div','account',...pair.map((source,i)=>note(pair[1-i],2,source)))
-  function select(index) {
-    main.classList.toggle('other',!!index)
-    switcher.setAttribute('aria-pressed',String(!!index))
+  const titleLeaf=el('div','title',title)
+  const dies=el('div','dies')
+  // The repeated cut at the edge of two patterns is their index entry.
+  for (const {subject,marks} of page.articles) {
+    const tag=link(subject,'tag',punch(marks[0]))
+    tag.append(word(subject,104))
+    if (annotations<.43 && marks.length>1) dies.append(el('div','gloss',tag,note(subject,1)))
+    else dies.append(tag)
   }
-  select(0)
-  switcher.onclick=()=>select(Number(!main.classList.contains('other')))
-
-  // Editors bind a name, evidence and testimony at different scales. A fold
-  // is either read across two leaves or as a continuous column of fragments.
-  const split=r(), opening=r(), exposure=r(), byVoice=r(), foot=r()
-  function bind(parts,across,weight=.5) {
-    if (parts.length===1) return parts[0]
-    const box=el('div',across ? 'fold' : 'stack',...parts)
-    if (across) box.style.setProperty('--share',`${Math.round(weight*100)}%`)
-    return box
+  const press=el('button','unfold',plate(id),el('span','tab',word(48+page.use,88)))
+  if (apertures<.51) press.firstChild.after(stencil(book,script,id))
+  press.type='button'
+  press.setAttribute('aria-label','Open the cutaway')
+  const specimen=el('div','specimen',press)
+  const inner=el('div','inner',...book.vocabulary[id].map(punch),note(page.links[0],3,id,false))
+  inner.id='inside'
+  press.setAttribute('aria-controls',inner.id)
+  specimen.append(inner)
+  const intro=note(undefined,2)
+  const companion=cut<.4 ? dies : intro, index=cut<.4 ? intro : dies
+  titleLeaf.insertBefore(companion,cut<.4 ? title : null)
+  const lead=el('article','lead')
+  if (atlas>.68) {
+    lead.classList.add('concertina')
+    lead.append(el('div','preface',title,intro),specimen,dies)
+  } else if (hanging) {
+    lead.classList.add('spine')
+    lead.append(title,el('div','front',index,specimen,companion))
+  } else if (seam<.32) {
+    lead.append(titleLeaf,specimen,index)
+  } else if (seam<.7) {
+    lead.classList.add('jacket')
+    lead.append(el('div','front',titleLeaf,index),specimen)
+  } else {
+    lead.classList.add('lap')
+    lead.append(index,specimen,titleLeaf)
   }
-  const mast=bind(side ? [signature,title] : [title,signature],hanging || pitch<.35,.55)
-  mast.classList.add('mast')
-  const same=[], distant=[]
-  for(const {subject,shared} of page.articles) {
-    const a=link(subject,shared ? 'concurrent' : 'byline',word(subject,112))
-    if (shared || stock<.36) a.prepend(capture(subject,'frame'))
-    if (stock>.68 && !shared) distant.push(bind([a,note(subject,1)],false))
-    else (shared ? same : distant).push(a)
-  }
-  const peers=el('div','credits',...same)
-  const credits=el('div','credits',...distant)
-  if (stock<.48) peers.classList.add('panels')
-  if (byVoice<.37) account.classList.add('columns')
-  const intro=[mast,account], evidence=[switcher,peers]
-  if (distant.length) {
-    if (opening<.36) intro.unshift(credits)
-    else if (opening<.72) evidence.push(credits)
-    else intro.push(credits)
-  }
-  if (exposure<.33) evidence.reverse()
-  // Bind a view to its own voice, or face the images with a separate digest.
-  if (split<.5) {
-    intro.splice(intro.indexOf(account),1,switcher)
-    evidence.splice(evidence.indexOf(switcher),1,account)
-  }
-  const first=bind(intro,orbit>.68 && intro.length===2,.36+.23*grain)
-  const second=bind(evidence,exposure>.68 && evidence.length===2,.37+.31*pitch)
-  const spread=bind(side && split<.5 ? [second,first] : [first,second],split>.27 && split<.86,.31+.38*book.spread)
-  const lead=el('article','lead',spread)
-  if (foot<.35) lead.classList.add('broadside')
   main.append(lead)
 
-  // Interleave the voices clause by clause, keep the two accounts facing
-  // each other, or collect all marginal testimony in a separate volume.
-  const body=el('article','body'), records=[], margin=[]
-  for (const [j,act] of page.articles.entries()) {
-    const {subject}=act,target=book.pages[subject]
-    const heading=el('h2','',link(subject,'legend',word(subject,180)))
-    const own=Array.from({length:act.paragraphs},()=>note(subject))
-    const replies=Array.from({length:1+Number(act.shared)},()=>note(id,3,subject))
-    const aside=el('aside','response',link(subject,'signature',word(subject,88)),...replies)
-    const summary=el('summary','',word(48+target.use,50))
-    summary.setAttribute('aria-label','Read witness statement')
-    const additional=note(undefined,3,subject)
-    for (const a of additional.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
-    aside.append(el('details','',summary,additional))
-    let figure
-    if (act.plate || act.inset) {
-      const image=link(subject,'image',capture(subject,'exposure'))
-      const caption=el('figcaption','',word(subject,60),word(target.witness,52))
-      figure=el('figure','',image,caption)
-      figure.style.setProperty('--crop',`${Math.round(18+local()*41)}vw`)
+  // Sheets cut from the same edge nest together. Sometimes a whole sheet
+  // carries one operation, sometimes several short entries share the fold.
+  const body=el('article','body'), groups=new Map()
+  for(const [j,{subject,marks,plate:illustrated,paragraphs}] of page.articles.entries()) {
+    const target=book.pages[subject]
+    const caption=link(subject,'legend',word(subject,220))
+    const heading=el('h2','',caption,...marks.map(punch))
+    const sheet=el('section','leaf')
+    const printed=el('div','printed',...Array.from({length:paragraphs},()=>note(subject)))
+    if (illustrated) {
+      const image=link(subject,'image',plate(subject))
+      const figure=el('figure','',image,el('figcaption','',word(48+target.use,68),word(subject,80)))
+      if (broad<.32 || target.direction<0 && broad<.71) printed.prepend(figure)
+      else printed.children[Math.floor(local()*paragraphs)].after(figure)
     }
-    const entry=el('section',act.shared ? 'testimony' : 'elsewhere',heading)
-    if (byVoice<.32) {
-      if (figure) aside.prepend(figure)
-      margin.push(aside)
-      entry.append(...own)
-    } else if (byVoice<.7 || act.shared && tight) {
-      if (figure) own.splice(target.direction>0 ? 1 : 0,0,figure)
-      const transcript=bind(own,false)
-      const parts=target.direction<0 ? [transcript,aside] : [aside,transcript]
-      entry.append(bind(parts,true,.29+target.axis*.56))
-    } else {
-      if (figure) own.splice(Math.floor(local()*own.length),0,figure)
-      own.splice(j%2 ? 1 : 2,0,aside)
-      entry.classList.add('exchange')
-      entry.append(...own)
-    }
-    if (foot>.65 && j%2) entry.classList.add('offset')
-    records.push(entry)
+    const summary=el('summary','',punch(marks.at(-1)),word(48+target.use,88))
+    summary.setAttribute('aria-label','Unfold construction note')
+    const technique=note(id,3,subject,false)
+    sheet.append(heading,printed,el('details','',summary,technique))
+    const edge=bound<.38 ? marks[0] : bound<.61 ? j%2 : j
+    if (!groups.has(edge)) groups.set(edge,el('div','folio'))
+    const folio=groups.get(edge)
+    const tilt=(target.direction>0 ? 1 : -1)*(2+Math.floor(local()*9))
+    sheet.style.setProperty('--lip',`${Math.abs(tilt)}%`)
+    sheet.style.setProperty('--span',`${30+local()*26}%`)
+    if (tilt<0) sheet.classList.add('counter')
+    if (broad>.72) sheet.classList.add('full')
+    if (atlas>.68 && illustrated) sheet.classList.add('protrude')
+    if (marks.length>1) sheet.classList.add('repeated')
+    folio.append(sheet)
   }
-  if (margin.length) {
-    const chapters=bind(records,false), notes=bind(margin,false)
-    body.append(bind(side ? [chapters,notes] : [notes,chapters],true,.33+.34*book.pen))
-  } else if (tight && byVoice>=.7) {
-    const left=records.filter((_,i)=>!(i%2)),right=records.filter((_,i)=>i%2)
-    body.append(bind([bind(left,false),bind(right,false)],true,.33+.34*book.orbit))
-  } else body.append(...records)
+  for(const folio of groups.values()) {
+    if (folio.childElementCount>1) folio.classList.add('compound')
+    body.append(folio)
+  }
   main.append(body)
 
+  let opened=false, amount=0, start=0, from=0
+  function select(value,animate=false) {
+    opened=value
+    main.classList.toggle('open',opened)
+    press.setAttribute('aria-expanded',String(opened))
+    inner.hidden=!opened
+    from=amount
+    start=animate ? performance.now()/1000 : 0
+    if (!animate) amount=Number(opened)
+  }
+  select(false)
+  press.onclick=()=>{
+    select(!opened,true)
+    press.dispatchEvent(new Event('change',{bubbles:true}))
+  }
   function paint(time,mouse) {
-    for(const image of surfaces) {
-      const {canvas,subject}=image
+    if (start) {
+      const t=time ? Math.min(1,Math.max(0,(time-start)/.78)) : 1
+      amount=from+(Number(opened)-from)*t*t*(3-2*t)
+      if(t===1) start=0
+    }
+    for(const surface of surfaces) {
+      const {canvas,subject}=surface
       const rect=canvas.getBoundingClientRect()
       if (!rect.width || !rect.height || rect.bottom<0 || rect.top>innerHeight) continue
       const w=canvas.clientWidth,h=canvas.clientHeight
-      const ratio=Math.min(1.5,devicePixelRatio,1280/Math.max(w,h))
+      const ratio=Math.min(1.7,devicePixelRatio,1440/Math.max(w,h))
+      const drift=(innerHeight-rect.top-rect.bottom)/(innerHeight+h)
+      const open=subject===id ? amount : time ? Math.max(0,1-Math.abs(drift)*1.6) : .74
       if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
-        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);image.fixed=false
-      }
-      const fixed=!time || canvas.classList.contains('frame')
-      if (fixed && image.fixed && image.w===w && image.h===h) continue
-      image.fixed=fixed;image.w=w;image.h=h
+        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+        surface.stills=null
+      } else if (!time && surface.fixed===open) continue
+      surface.fixed=time ? null : open
       const c=canvas.getContext('2d')
-      c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
-      const t=book.pages[subject].axis
-      const drift=!fixed ? (innerHeight/2-(rect.top+rect.bottom)/2)/(innerHeight+h) : 0
-      const render=book.pages[subject].event%2 ? shadow : scan
-      render(c,book,subject,w,h,t+.26*drift,fixed ? 0 : time,fixed ? [0,0] : mouse)
+      c.resetTransform()
+      c.clearRect(0,0,canvas.width,canvas.height)
+      // In reduced motion, turn the same two impressions over rather than
+      // rasterising the transparent folds again on every click.
+      if (!time && subject===id) {
+        surface.stills??=[]
+        if (surface.stills[open]) {
+          c.drawImage(surface.stills[open],0,0)
+          continue
+        }
+      }
+      c.scale(canvas.width/w,canvas.height/h)
+      const render=book.vocabulary[subject][0]%2 ? cutPaper : pleat
+      render(c,book,subject,w,h,open,time,time ? [mouse[0],mouse[1]+drift*.36] : [0,0])
+      if (!time && subject===id) {
+        const still=new OffscreenCanvas(canvas.width,canvas.height)
+        still.getContext('2d').drawImage(canvas,0,0)
+        surface.stills[open]=still
+      }
     }
   }
   return {main,paint,select}

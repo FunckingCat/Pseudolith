@@ -20,7 +20,7 @@ test('all destinations are distinct, reachable and have a route home', () => {
       assert(links.length >= 3 && links.length <= 6)
       assert(!links.includes(id))
       assert.equal(new Set(links.map(filename)).size, links.length)
-      // The shortest way back is computed only after collecting testimony.
+      // The shortest way back is computed only after cutting the patterns.
       if (id) {
         assert(links.includes(pages[id].parent))
         assert.notEqual(pages[id].parent,id)
@@ -48,24 +48,23 @@ test('editions vary their breadth without forcing a numbered sequence', () => {
   assert(books.some(b=>b.pages.some((p,i)=>p.parent===0 && !b.pages.some(q=>q.parent===i))), 'Every introductory text forces a continuation')
 })
 
-test('events have distinct viewpoints and all cross-event citations share an observer',()=>{
+test('all and only patterns sharing a die refer to each other',()=>{
   const sizes=new Set()
   for (let i=0;i<200;i++) {
-    const {pages,vocabulary}=compose(`camera/${i}`)
+    const {pages,vocabulary}=compose(`cut/${i}`)
+    assert.equal(new Set(vocabulary.map(word=>word.join(','))).size,64)
     for (const [id,page] of pages.entries()) {
-      const second=pages[page.witness]
-      assert.notEqual(page.view,second.view)
-      assert.equal(page.event,second.event)
-      assert.equal(vocabulary[id][1],vocabulary[page.witness][1])
-      assert(page.links.includes(page.witness))
-      sizes.add(page.articles.filter(a=>a.shared).length)
-      for(const k of page.links) {
-        assert(pages[k].links.includes(id))
-        assert(pages[k].event===page.event || pages[k].observers.some(x=>page.observers.includes(x)))
+      for (const j of pages.keys()) {
+        const common=vocabulary[id].filter(mark=>vocabulary[j].includes(mark))
+        assert.equal(page.links.includes(j),id!==j && common.length>0)
+        if(id===j || !common.length) continue
+        const joint=page.articles.find(a=>a.subject===j)
+        assert.deepEqual(joint.marks,common)
+        sizes.add(common.length)
       }
     }
   }
-  assert(sizes.size>=3)
+  assert.deepEqual(sizes,new Set([1,2,3]))
 })
 
 test('publications vary article lengths and use only local references', () => {
@@ -79,8 +78,7 @@ test('publications vary article lengths and use only local references', () => {
       assert(page.articles.length>=3)
       assert(page.articles.some(a=>a.plate))
       for(const article of page.articles) {
-        assert.equal(article.shared,book.pages[article.subject].event===page.event)
-        if(article.shared) assert(article.plate)
+        if(article.marks.length>1) assert(article.plate)
         assert(article.paragraphs>=2)
       }
       editions.add(page.articles.map(a=>a.paragraphs).join('/'))
