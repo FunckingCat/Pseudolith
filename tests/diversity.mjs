@@ -46,7 +46,9 @@ export async function diversity(page,out) {
       }
       imprint(main.querySelector('h1 canvas'),10,9,83)
       let x=10,y=106
-      for (const word of main.querySelectorAll('p canvas')) {
+      const runs=main.querySelectorAll('p canvas.word')
+      if (!runs.length) throw Error('Missing running text for lettering proof')
+      for (const word of runs) {
         const down=word.classList.contains('down')
         if (x+20*(down ? word.height/word.width : word.width/word.height)>390) { x=10;y+=29 }
         if (y>170) break
