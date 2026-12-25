@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],locked=false) {
+function show(id,position=0,next=publication(book,id),notes=[],warm=false) {
   turn?.cancel()
   turn=null
   current=next
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  current.select(locked)
+  current.select(warm)
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,39 +33,40 @@ function show(id,position=0,next=publication(book,id),notes=[],locked=false) {
   draw()
 }
 
-// The sightline of the selected word becomes the axis of the next mirror.
-function reflect(link,next,offset) {
+// A warm patch bleeds across the old page, revealing the next colourway
+// at a slightly different rate along each of the two paper axes.
+function bleed(link,next,seed) {
   const box=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const timing={duration:600,easing:'cubic-bezier(.36,.03,.19,1)'}
+  const timing={duration:600,easing:'cubic-bezier(.39,.02,.22,1)'}
   const x=box.left+box.width*.5,y=box.top+box.height*.5
-  const side=Math.sign(offset)
-  const title=next.main.querySelector('h1')
-  const dest=title.getBoundingClientRect()
-  const delta=`translate(${x-dest.left-dest.width/2}px,${y-dest.top-dest.height/2}px)`
-  title.animate([{transform:`${delta} scale(.25)`},{transform:'none',offset:.91},{transform:'none'}],timing)
-  const surface=next.main.querySelector('.reflection')
-  surface.style.transformOrigin=`${x}px ${y}px`
-  surface.animate([{transform:`scale(2.7) rotate(${offset}rad)`},{transform:'none'}],timing)
-  const split=t=>{
-    const dx=innerWidth*t*1.5,dy=innerHeight*t*1.5
-    return `polygon(${x-dx}px ${y-side*dy}px, ${x+dx}px ${y-side*dy}px, ${x+dx}px ${y+side*dy}px,${x-dx}px ${y+side*dy}px)`
+  const ground=next.main.querySelector('.thermal')
+  ground.animate([{filter:'saturate(3) blur(32px)',scale:'1.52'},
+    {filter:'saturate(1.7) blur(6px)',scale:'.93',offset:.65},{filter:'none',scale:'1'}],timing)
+  const petals=3+seed%9, direction=seed%2 ? 1 : -1
+  const edge=t=>{
+    const points=[]
+    for(let i=0;i<60;i++) {
+      const a=i/30*Math.PI
+      const length=t*(1.9+.3*Math.cos(a*petals+t*direction*4)+.17*Math.sin(a*7))
+      points.push(`${x+length*innerWidth*Math.cos(a)}px ${y+length*innerHeight*Math.sin(a)}px`)
+    }
+    return `polygon(${points.join(',')})`
   }
-  return layer.animate([{clipPath:split(0),opacity:.1},{clipPath:split(.34),opacity:.87,offset:.46},
-    {clipPath:split(1),opacity:1}],timing)
+  return layer.animate(Array.from({length:12},(_,i)=>({clipPath:edge(i/11)})),timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),locked:current.main.classList.contains('resolved')},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),warm:current.main.classList.contains('warm')},'')
   if (!reduced.matches) {
-    turn=reflect(link,next,book.pages[Number(document.body.dataset.page)].articles.find(a=>a.subject===target).offset)
+    turn=bleed(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -83,12 +84,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.locked)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.warm)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.main.classList.contains('resolved'))
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.main.classList.contains('warm'))
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {

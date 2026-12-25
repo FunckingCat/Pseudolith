@@ -69,13 +69,16 @@ test('editions favour different phrase lengths, word orders and refrains',()=>{
   assert(Math.min(...nounEcho)<.2 && Math.max(...nounEcho)>.8)
 })
 
-test('the first syllable indicates the direction of projection',()=>{
+test('a hidden stanza exchanges voices without losing the subject or metre',()=>{
   for(let i=0;i<50;i++) {
     const book=compose(`quote/${i}`)
     for(const [id,page] of book.pages.entries()) {
       const peer=page.links[0]
-      const words=passage(book,id,0,peer)
-      assert.equal(words[0].id,page.articles[0].offset<0 ? 55 : 56)
+      const cold=passage(book,id,0,peer), hot=passage(book,id,0,peer,true)
+      assert.deepEqual(syntax(book,cold),syntax(book,hot))
+      assert.notDeepEqual(hot,cold)
+      assert(hot.some(t=>t.id===peer))
+      assert(hot.some(t=>t.id===id))
     }
   }
 })
