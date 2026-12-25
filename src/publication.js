@@ -27,7 +27,7 @@ export function publication(book,id) {
   main.style.setProperty('--space',`${.39+book.bend*.46}em`)
   main.style.setProperty('--breadth',`${31+27*seam}%`)
   main.style.setProperty('--angle',`${page.direction*(2+5*book.spread)}deg`)
-  if (broad<.32) main.classList.add('vertical')
+  if (broad<.32 && (bound<.26 || bound>=.8)) main.classList.add('vertical')
   if (stock<.48) main.classList.add('scallop')
   if (cut<.32) main.classList.add('loose')
   const apertures=r(), annotations=r(), atlas=r()
@@ -108,7 +108,7 @@ export function publication(book,id) {
   const companion=cut<.4 ? dies : intro, index=cut<.4 ? intro : dies
   titleLeaf.insertBefore(companion,cut<.4 ? title : null)
   const lead=el('article','lead')
-  if (atlas>.68) {
+  if (atlas>.68 && !hanging && annotations>.28) {
     lead.classList.add('concertina')
     lead.append(el('div','preface',title,intro),specimen,dies)
   } else if (hanging) {
@@ -128,8 +128,16 @@ export function publication(book,id) {
   // Sheets cut from the same edge nest together. Sometimes a whole sheet
   // carries one operation, sometimes several short entries share the fold.
   const body=el('article','body'), groups=new Map()
+  const name=book.vocabulary[id], inserts=new Map()
+  const detached=bound>=.26 && bound<.53, stepped=bound>=.53 && bound<.8
+  if (detached) body.classList.add('proofs')
+  if (stepped) body.classList.add('stepped')
   for(const [j,{subject,marks,plate:illustrated,paragraphs}] of page.articles.entries()) {
     const target=book.pages[subject]
+    const start=name.indexOf(marks[0]), end=start+marks.length
+    const edge=bound<.26 ? marks[0] : j
+    if (!groups.has(edge)) groups.set(edge,el('div','folio'))
+    const folio=groups.get(edge)
     const caption=link(subject,'legend',word(subject,220))
     const heading=el('h2','',caption,...marks.map(punch))
     const sheet=el('section','leaf')
@@ -137,16 +145,29 @@ export function publication(book,id) {
     if (illustrated) {
       const image=link(subject,'image',plate(subject))
       const figure=el('figure','',image,el('figcaption','',word(48+target.use,68),word(subject,80)))
-      if (broad<.32 || target.direction<0 && broad<.71) printed.prepend(figure)
+      if (detached) {
+        // Pull the plates of one cut out of the prose. One long incision
+        // can run through several sheets; shorter ones share a proof strip.
+        if (!inserts.has(marks.length)) {
+          const strip=el('div','pullout')
+          inserts.set(marks.length,strip)
+          folio.append(strip)
+        }
+        figure.style.setProperty('--extent',`${Math.round(20+local()*26)}vw`)
+        inserts.get(marks.length).append(figure)
+      } else if (stepped) printed.children[Math.min(start,paragraphs-1)].before(figure)
+      else if (broad<.32 || target.direction<0 && broad<.71) printed.prepend(figure)
       else printed.children[Math.floor(local()*paragraphs)].after(figure)
     }
     const summary=el('summary','',punch(marks.at(-1)),word(48+target.use,88))
     summary.setAttribute('aria-label','Unfold construction note')
     const technique=note(id,3,subject,false)
     sheet.append(heading,printed,el('details','',summary,technique))
-    const edge=bound<.38 ? marks[0] : bound<.61 ? j%2 : j
-    if (!groups.has(edge)) groups.set(edge,el('div','folio'))
-    const folio=groups.get(edge)
+    if (stepped) {
+      const shift=46/(name.length-1)
+      sheet.style.setProperty('--before',`${start*shift}%`)
+      sheet.style.setProperty('--after',`${(name.length-end)*shift}%`)
+    }
     const tilt=(target.direction>0 ? 1 : -1)*(2+Math.floor(local()*9))
     sheet.style.setProperty('--lip',`${Math.abs(tilt)}%`)
     sheet.style.setProperty('--span',`${30+local()*26}%`)
@@ -154,10 +175,11 @@ export function publication(book,id) {
     if (broad>.72) sheet.classList.add('full')
     if (atlas>.68 && illustrated) sheet.classList.add('protrude')
     if (marks.length>1) sheet.classList.add('repeated')
-    folio.append(sheet)
+    if (detached && stock>.55) folio.prepend(sheet)
+    else folio.append(sheet)
   }
   for(const folio of groups.values()) {
-    if (folio.childElementCount>1) folio.classList.add('compound')
+    if (!detached && folio.childElementCount>1) folio.classList.add('compound')
     body.append(folio)
   }
   main.append(body)

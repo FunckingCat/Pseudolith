@@ -8,11 +8,12 @@ export function stencil(book,script,id) {
   sheet.width=width;sheet.height=height;sheet.className='stencil'
   const c=sheet.getContext('2d'), n=name.length, step=width/n
   const tilt=(r()-.5)*.37, bias=r()*.19, clean=r()<.5
+  const notches=r()>.5
   c.beginPath();c.moveTo(0,0)
   const holes=[]
   for(const [i,mark] of name.entries()) {
     const x=(i+.5)*step, cut=height*(.36+bias+tilt*(x/width-.5)+.23*(mark%7)/6)
-    const y=Math.min(height,cut), h=Math.min(step,y*.81)
+    const y=Math.min(height,cut)*(notches && i%2 ? .54 : .91), h=Math.min(step,y*.81)
     c.lineTo(i*step,y)
     if(clean) c.lineTo(x,y-h*.13)
     else c.quadraticCurveTo(x,y-h*.4,x+step*.25,y)

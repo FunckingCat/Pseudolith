@@ -142,3 +142,15 @@ details .copy{padding:1em;background:var(--paper)}
 .endpaper .tag{box-shadow:none;background:none;border:2px solid currentColor;border-inline-end-width:.5em;border-radius:0}
 .endpaper .tab{background:var(--paper)}
 .endpaper .leaf.repeated{background:linear-gradient(to right,var(--under) 0 2%,transparent 2% 2.8%,var(--face) 2.8%)}
+.pullout{display:flex;flex-flow:row wrap;gap:3vw;padding:3vw 0;align-items:center}
+.pullout figure{flex:1 1 235px;width:auto;margin:0;min-width:0}
+.pullout .image{height:clamp(245px,var(--extent),64vh)}
+@media(min-width:950px){
+ .proofs .leaf{width:calc(68% + var(--lip));margin-inline:auto 0}
+ .proofs .leaf.counter{margin-inline:0 auto}
+ .stepped .folio .leaf{margin-inline:var(--before) var(--after);display:block}
+ .stepped .printed figure{float:none;margin:5vh 0;width:100%}
+ .stepped .image{height:clamp(250px,33vw,72vh)}
+ .stepped .leaf:before{inset-inline:-2vw;background:linear-gradient(98deg,var(--face),var(--under));transform:skewY(var(--angle))}
+ .stepped .leaf.counter:before{transform:skewY(calc(-1 * var(--angle)))}
+}
