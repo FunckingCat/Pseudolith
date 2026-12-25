@@ -20,19 +20,17 @@ export function compose(phrase) {
   const hue = int(360), warm = r() < .5 ? -1 : 1
   const pigments = stream(key^0x49772)
   const color = (offset, saturation, light) => `hsl(${hue+offset*warm} ${saturation}% ${light}%)`
-  const paper = color(0,46+int(48),82+int(16))
-  const ink = color(140+int(62),40+int(35),7+int(9))
-  const dye = color(12+int(63),81+int(19),44+int(16))
-  const foil = color(-65-int(130),70+int(29),37+int(18))
+  const dark=pigments()<.4
+  const paper=color(0,8+int(14),dark ? 7+int(6) : 78+int(17))
+  const ink=color(12+int(52),13+int(33),dark ? 93+int(5) : 3+int(9))
+  const dye=color(48+int(104),93,dark ? 68 : 40)
+  const foil=color(-55-int(112),85,dark ? 72 : 32)
   const angle=r()*Math.PI*2
-  const haze = color(130+int(90),74,73)
+  const haze=color(0,18,dark ? 53 : 46)
   const count=24+int(25)
   const {pages,vocabulary}=corpus(count,stream(key^0x75709))
   const rtl=r()<.45
-  const scale=.7+r()*.8
-  const punched=pigments()<.44, woven=pigments()<.24
-  // Two independent choices: how the programme is read, and who performs.
-  const stage=(pigments()+spread+lean+1)%1, troupe=(pigments()+orbit)%1
+  const stock=pigments(), tone=pigments()
   for (const [id,page] of pages.entries()) {
     const seed=int(2**32), grow=stream(seed)
     page.seed=seed
@@ -49,7 +47,7 @@ export function compose(phrase) {
       article.plate=j===1 || j>1 && grow()<.39
     }
   }
-  return {version:19,angle,scale,rtl,stage,troupe,punched:!woven && punched,woven,haze,vocabulary,
+  return {version:20,angle,rtl,stock,tone,haze,vocabulary,
     pen,bend,spread,orbit,lean,paper,ink,dye,foil,pages}
 }
 

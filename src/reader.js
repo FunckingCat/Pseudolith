@@ -20,12 +20,12 @@ function redraw() {
 function openNotes() {
   return Array.from(current.main.querySelectorAll('details'),note=>note.open)
 }
-function show(id,position=0,next=publication(book,id),notes=[],together=false) {
+function show(id,position=0,next=publication(book,id),notes=[],angle) {
   turn?.cancel()
   turn=null
   current=next
   current.main.querySelectorAll('details').forEach((note,i)=>note.open=!!notes[i])
-  if (together) current.main.querySelector('.ensemble').click()
+  if (angle!==undefined) current.control.value=angle
   document.body.replaceChildren(current.main)
   document.body.dataset.page=id
   mouse=[0,0]
@@ -33,48 +33,41 @@ function show(id,position=0,next=publication(book,id),notes=[],together=false) {
   draw()
 }
 
-// The act grows out of its own billing. Stop with the new page at its
-// natural size so browser navigation and preview settle at the same place.
-function changeCast(link,next,seed) {
-  const source=link.getBoundingClientRect()
+// A travelling highlight reads the next inscription from one edge. The
+// angle chosen on the source plate determines the cut.
+function expose(link,next,seed) {
+  const rect=link.getBoundingClientRect()
   const layer=document.createElement('div')
   layer.className='arriving'
   layer.append(next.main)
   document.body.append(layer)
   next.paint(performance.now()/1000,mouse)
-  const x=source.left+source.width/2,y=source.top+source.height/2
-  const pivot=`${x}px ${y}px`
-  const timing={duration:600,easing:'cubic-bezier(.36,.04,.13,1)'}
-  const sign=seed%2 ? 1 : -1
-  const film=next.main.querySelector('.venue')
-  const head=next.main.querySelector('h1 .word')
-  const dest=head.getBoundingClientRect()
-  const dx=x-dest.left-dest.width/2,dy=y-dest.top-dest.height/2
-  head.animate([
-    {transform:`translate(${dx}px,${dy}px) rotate(${sign*25}deg) scale(.14)`},
-    {transform:`translate(${dx*.2}px,${dy*.2}px) rotate(${-sign*7}deg) scale(1.17,.85)`,offset:.56},
-    {transform:'scale(.96,1.05)',offset:.79},{transform:'none',offset:.94},{transform:'none'}
-  ],timing)
-  film.animate([{transform:`translateY(${sign*82}vh) scale(1.5,.4)`},
-    {transform:'scale(.86,1.15)',offset:.62},{transform:'scale(1.07,.91)',offset:.8},{transform:'none'}],timing)
-  for(const [i,node] of next.main.querySelectorAll('.lead .role,.lead p,.admit,.back,.body').entries()) {
-    node.animate([{opacity:0,transform:`translateY(${sign*60}px)`},
-      {opacity:0,offset:.36+.04*i},{opacity:1,transform:'none'}],timing)
+  const timing={duration:600,easing:'cubic-bezier(.36,.03,.24,1)'}
+  const horizontal=seed%2===0
+  const slant=(current.control.valueAsNumber/1000-.5)*68
+  const opening=(lo,hi,tilt)=>{
+    const points=[[lo,0],[hi,0],[hi+tilt,100],[lo+tilt,100]]
+    return 'polygon('+points.map(([x,y])=>horizontal ? `${x}% ${y}%` : `${y}% ${x}%`).join(',')+')'
   }
-  layer.style.transformOrigin=pivot
-  return layer.animate([{transform:`rotate(${sign*12}deg) scale(.05,.01)`,borderRadius:'80%'},
-    {transform:`rotate(${-sign*3}deg) scale(1.12,.78)`,borderRadius:'30%',offset:.47},
-    {transform:'scale(.98,1.07)',borderRadius:'0',offset:.7},
-    {transform:'none',offset:.91},{transform:'none'}],timing)
+  const origin=horizontal ? (rect.left+rect.width/2)/innerWidth*100 : (rect.top+rect.height/2)/innerHeight*100
+  const plate=next.main.querySelector('.engraving')
+  plate.animate([{transform:'scale(2.1)',filter:'contrast(2) brightness(2)'},
+    {transform:'scale(1.02)',filter:'contrast(.86)',offset:.81},{transform:'none',filter:'none'}],timing)
+  const title=next.main.querySelector('h1 .word')
+  title.animate([{filter:'blur(8px)',opacity:0},
+    {filter:'blur(0px)',opacity:1,offset:.87},{filter:'none',opacity:1}],timing)
+  return layer.animate([{clipPath:opening(origin,origin,0)},
+    {clipPath:opening(origin-20,origin+20,slant),offset:.39},
+    {clipPath:opening(-10,110,0),offset:.95},{clipPath:opening(-10,110,0)}],timing)
 }
 
 async function enter(link) {
   if (turn) return
   const target=Number(link.dataset.target)
   const next=publication(book,target)
-  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),together:!!current.main.querySelector('.together')},'')
+  if (preview) history.replaceState({...history.state,position:scrollY,notes:openNotes(),angle:current.control.value},'')
   if (!reduced.matches) {
-    turn=changeCast(link,next,book.pages[target].seed)
+    turn=expose(link,next,book.pages[target].seed)
     try { await turn.finished } catch { return }
   }
   if (!preview) return location.assign(link.href)
@@ -92,12 +85,12 @@ if (preview) {
   history.scrollRestoration='manual'
   history.replaceState({visit,target:0},'')
   onpopstate=({state})=>{
-    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.together)
+    if (state?.visit===visit) show(state.target,state.position,undefined,state.notes,state.angle)
     else show(0)
   }
 }
 onpageshow=event=>{
-  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),!!current.main.querySelector('.together'))
+  if (event.persisted) show(Number(document.body.dataset.page),scrollY,undefined,openNotes(),current.control.value)
 }
 onpointermove=event=>{
   if (event.pointerType==='mouse' && !reduced.matches) {
@@ -105,7 +98,7 @@ onpointermove=event=>{
     redraw()
   }
 }
-for(const event of ['pointerover','pointerout','focusin','focusout','change']) document.addEventListener(event,redraw)
+for(const event of ['pointerover','pointerout','focusin','focusout','input']) document.addEventListener(event,redraw)
 onpointerleave=()=>{ mouse=[0,0];redraw() }
 onresize=onscroll=redraw
 show(Number(document.body.dataset.page))

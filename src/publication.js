@@ -1,10 +1,8 @@
 import {stream,filename} from './score.js'
 import {passage} from './text.js'
 import {writing} from './script.js'
-import {puff} from './puff.js'
-import {cast as perform} from './cast.js'
-import {pressure} from './pressure.js'
-import {fan} from './fan.js'
+import {metal} from './metal.js'
+import {lathe} from './lathe.js'
 
 function el(tag,cls,...contents) {
   const node=document.createElement(tag)
@@ -13,40 +11,49 @@ function el(tag,cls,...contents) {
   return node
 }
 
+// The catalogue is bound by the material under examination. The principal
+// cut and each cited fragment carry the actual strokes of their names.
 export function publication(book,id) {
-  const page=book.pages[id], local=stream(page.seed+187), r=stream(book.pages[0].seed^0xe713)
+  const page=book.pages[id], r=stream(book.pages[0].seed^0x650)
+  const local=stream(page.seed+187)
   const script=writing(el('canvas','').getContext('2d'),book)
-  const main=el('main','festival')
-  const cast=[], palette=[book.ink,book.foil,book.ink]
-  const backdrop=r(), spacing=r(), rhythm=r(), mass=r(), reverse=page.direction<0
-  const vertical=r()<.17, play=book.stage, wide=spacing<.45
+  const main=el('main','specimen')
+  const surfaces=[]
+  const {stock,tone,ink}=book
+  const hanging=r()<.25, tight=r()<.44, alternating=r()<.6
+  const side=r()<.5, grain=r(), pitch=r()
   main.dir=book.rtl ? 'rtl' : 'ltr'
-  if (reverse) main.classList.add('reverse')
-  if (wide) main.classList.add('wide')
-  if (vertical) main.classList.add('vertical')
-  main.style.setProperty('--pad',`max(18px,${2+r()*5}vw)`)
-  main.style.setProperty('--swell',`${Math.round(9+rhythm*12)}vw`)
-  main.style.setProperty('--gap',`${.3+book.spread*.63}em`)
-  main.style.setProperty('--air',`${Math.round(4+spacing*8)}vw`)
-  main.style.setProperty('--measure',`${Math.round(31+mass*23)}%`)
-  main.style.setProperty('--accent',book.haze)
-  main.style.setProperty('--side',reverse ? 'end' : 'start')
-  function word(token,size,color=book.ink,down=false) {
+  if (side) main.classList.add('reverse')
+  if (hanging) main.classList.add('hanging')
+  if (tight) main.classList.add('dense')
+  main.style.setProperty('--pad',`max(18px,${2.5+5*r()}vw)`)
+  main.style.setProperty('--width',`${Math.round(22+28*book.orbit)}%`)
+  main.style.setProperty('--area',`${Math.round(29+32*grain)}vw`)
+  main.style.setProperty('--size',`clamp(18px,${1.4+pitch*.7}vw,28px)`)
+  main.style.setProperty('--gap',`${.39+book.bend*.4}em`)
+  main.style.setProperty('--title',`clamp(60px,${7+12*book.pen}vw,285px)`)
+  const tiles=new Map()
+  function word(token,size,color=ink,down=false) {
     const count=book.vocabulary[token].length
     const canvas=el('canvas',down ? 'word down' : 'word')
     const width=Math.ceil(script.word(token,0,0,size,null,count))+4
     canvas.width=down ? size+4 : width
     canvas.height=down ? width : size+4
-    const c=canvas.getContext('2d',{willReadFrequently:size>140})
+    const c=canvas.getContext('2d')
+    if (size===52 && tiles.has(token)) {
+      c.drawImage(tiles.get(token),0,0)
+      return canvas
+    }
     if (down) { c.translate(canvas.width,0);c.rotate(Math.PI/2) }
     script.word(token,2,(size+4)/2,size,color,count,count*size,c)
-    if (size>140) puff(canvas,book)
+    if (size===52) tiles.set(token,canvas)
     return canvas
   }
   function link(target,cls,content) {
     const a=el('a',cls,content)
     a.href=filename(target);a.dataset.target=target
     a.setAttribute('aria-label',cls==='back' ? target ? `Return to page ${target}` : 'Home' : `Page ${target}`)
+    a.append(content)
     return a
   }
   let number=0
@@ -65,192 +72,144 @@ export function publication(book,id) {
     }
     return p
   }
-  function performer(subject,cls) {
+  function surface(subject,cls) {
     const canvas=el('canvas',cls)
-    cast.push({canvas,subject})
+    surfaces.push({canvas,subject,line:script.trace(subject)})
     return canvas
   }
-  const title=el('h1','',word(id,372,play<.25 ? book.ink : palette[page.use%3],vertical))
+  const title=el('h1','',word(id,372,ink,hanging))
   if (id) main.append(link(page.parent,'back',word(page.parent,52)))
   const lead=el('article','lead')
-  const stage=performer(id,'performer')
-  const acts=el('div','acts')
-  const venue=el('div','venue',stage)
-  const ticket=link(page.links[0],'admit',word(page.links[0],110))
+  const control=el('input','incidence')
+  control.type='range';control.min=0;control.max=1000;control.value=Math.round(page.axis*1000)
+  control.setAttribute('aria-label','Angle of illumination')
+  const engraving=surface(id,'engraving')
+  const mount=el('div','mount',engraving,control)
+  const key=link(page.links[0],'key',word(page.links[0],110))
   const intro=note(undefined,1+Math.floor(book.bend*3))
-  const weight=.71+book.orbit*.68
-  const score=stream(book.pages[0].seed^0xad1a)
-  const scene=score(), dialogue=score(), solo=score(), width=score()
-  const order=page.articles.slice().sort((a,b)=>book.pages[a.subject].use-book.pages[b.subject].use)
-  const chorus=scene<.31, rehearsal=scene>.72
-  const parallel=dialogue>.65 && !wide
-  if (chorus) main.classList.add('chorus')
-  if (rehearsal) main.classList.add('rehearsal')
-  if (dialogue<.32) main.classList.add('exchange')
-  if (parallel) main.classList.add('parallel')
-  main.style.setProperty('--seats',Math.min(page.links.length,2+Math.floor(width*4)))
-  for (const target of page.links) {
-    const item=link(target,'role',word(target,92))
-    item.style.setProperty('--weight',`${weight*(.67+book.pages[target].water*.89)}em`)
-    if (chorus) {
-      const portrait=performer(target,'performer')
-      item.prepend(portrait)
+  const colophon=el('div','colophon',key,word(48+page.use,64))
+  const readings=el('div','readings')
+  for(const subject of page.links) {
+    const term=link(subject,'alternate',word(subject,112))
+    term.style.fontSize=`clamp(18px,${1+book.pages[subject].axis*3}vw,52px)`
+    readings.append(term)
+  }
+  // Drag the field or operate the rule underneath it. Vertical swipes still
+  // belong to native scrolling; no global capture or scroll hijacking.
+  const setAngle=e=>{
+    const rect=engraving.getBoundingClientRect()
+    control.value=Math.round(1000*(e.clientX-rect.left)/rect.width)
+    control.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  engraving.onpointerdown=e=>{
+    if (e.button!==0) return
+    engraving.setPointerCapture(e.pointerId)
+    setAngle(e)
+  }
+  engraving.onpointermove=e=>{ if (engraving.hasPointerCapture(e.pointerId)) setAngle(e) }
+  const cut=stream(book.pages[0].seed^0x33518)
+  const sweep=cut(),diagonal=cut(), broad=cut()<.46
+  if (sweep<.29) {
+    // Interrupt a transcription with its direct sources. The gloss and
+    // its specimen share a baseline that only exists in this edition.
+    main.classList.add('proof')
+    const parallel=el('div','parallel')
+    for (const [j,a] of [...readings.children].entries()) {
+      const subject=Number(a.dataset.target)
+      const row=el('div','variant',a)
+      if (j%2 || diagonal>.42) row.append(note(subject,1))
+      if (broad && j===1) row.prepend(title)
+      parallel.append(row)
     }
-    if (rehearsal) {
-      const speaking=el('div','speech',item)
-      const line=note(target,1)
-      for (const a of line.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
-      if (target%3!==0 || solo>.5) speaking.append(line)
-      acts.append(speaking)
-    } else acts.append(item)
-  }
-  // The target of a linked name is also an understudy. It takes over the
-  // performance at focus; the cast switch invites everyone on stage.
-  const toggle=el('button','ensemble',word(48+page.use,60))
-  toggle.type='button'
-  toggle.setAttribute('aria-label','Show ensemble')
-  toggle.setAttribute('aria-pressed','false')
-  toggle.onclick=()=>{
-    const together=venue.classList.toggle('together')
-    toggle.setAttribute('aria-pressed',String(together))
-    venue.dispatchEvent(new Event('change',{bubbles:true}))
-  }
-  venue.append(toggle)
-  const theatre=el('div','theatre',venue,ticket)
-  if (chorus) {
-    const top=el('div','chorus-head',title,ticket)
-    if (backdrop<.4) lead.append(acts,top,venue,intro)
-    else lead.append(top,acts,intro,venue)
-  } else if (rehearsal) {
-    const column=el('div','stage-wing',theatre,title)
-    lead.append(...(reverse ? [column,acts] : [acts,column]),intro)
-  } else if (play<.25) {
-    main.classList.add('process')
-    lead.append(acts,el('div','canopy',title,theatre),intro)
-  } else if (play<.5) {
-    main.classList.add('parade')
-    lead.append(el('div','announcer',title,intro,acts),theatre)
-  } else if (play<.77) {
-    main.classList.add('bill')
-    lead.append(el('div','double',ticket,title),acts,venue,intro)
+    if (!broad) lead.append(title)
+    const line=parallel.children[1]
+    if (!broad || diagonal<.72) line.before(mount)
+    else line.after(mount)
+    lead.append(parallel,colophon,intro)
+  } else if (sweep>.79) {
+    main.classList.add('prismatic')
+    const gate=el('div','gate',key,title)
+    const caption=el('div','caption',readings,intro)
+    lead.append(...(side ? [gate,mount,caption] : [caption,mount,gate]))
+  } else if (stock<.27) {
+    main.classList.add('frieze')
+    lead.append(colophon,mount,el('div','preface',title,intro),readings)
+  } else if (stock<.56) {
+    main.classList.add('register')
+    const panel=el('div','register-text',title,colophon,intro)
+    lead.append(...(side ? [mount,panel] : [panel,mount]),readings)
+  } else if (stock<.79) {
+    main.classList.add('atlas')
+    const samples=el('div','samples')
+    for(const a of [...readings.children]) {
+      a.prepend(surface(Number(a.dataset.target),'detail'))
+      samples.append(a)
+    }
+    lead.append(el('div','preface',title,colophon),samples,mount,intro)
   } else {
-    main.classList.add('arena')
-    lead.append(el('div','canopy',theatre,title),el('div','announcer',intro,acts))
+    main.classList.add('scan')
+    lead.append(readings,el('div','overlay',mount,title),colophon,intro)
   }
   main.append(lead)
   const body=el('article','body')
-  const company=dialogue<.32 ? order : page.articles
-  for(const [j,act] of company.entries()) {
+  for(const [j,act] of page.articles.entries()) {
     const {subject}=act,target=book.pages[subject]
-    const heading=el('h2','',link(subject,'artist',word(subject,182,palette[target.use%3],rehearsal && vertical)))
-    const bio=el('div','bio')
-    const size=1+Math.floor(target.water*2)
-    const entry=el('section','appearance',heading)
-    entry.style.setProperty('--indent',`${Math.round(target.axis*35)}%`)
-    entry.style.setProperty('--slope',`${target.direction*(2+5*local())}deg`)
-    entry.style.setProperty('--size',`${Math.round(22+local()*26)}vw`)
+    const heading=el('h2','',link(subject,'legend',word(subject,180)))
+    const copy=el('div','transcription')
+    const entry=el('section','leaf',heading)
+    const right=alternating ? j%2===1 : target.direction<0
+    if (diagonal>.59 && j%2===0) entry.classList.add('cross')
+    if (sweep<.29 && act.plate) entry.classList.add('break')
+    entry.style.setProperty('--cut',`${Math.round(target.axis*43)}%`)
+    entry.style.setProperty('--depth',`${Math.round(19+39*local())}vw`)
+    if (right) entry.classList.add('right')
     for(let i=0;i<act.paragraphs;i++) {
-      if (dialogue<.32) {
-        // The act is a conversation: a speaker and the previous speaker's
-        // response are printed together, even across a change of cast.
-        const source=i%2 ? company.at(j-1).subject : subject
-        const cue=link(source,'cue',word(source,84))
-        bio.append(el('div',i%2 ? 'line reply' : 'line',cue,note(source)))
-      } else bio.append(note(subject))
+      const p=note(subject)
+      if (broad && i===0) p.classList.add('extract')
+      if (tone>.7 && i===1) p.prepend(link(subject,'rubric',word(subject,85)))
+      copy.append(p)
     }
-    if (rhythm<.6 && size>1) {
+    if (target.water<.65) {
       const summary=el('summary','',word(48+target.use,50))
-      summary.setAttribute('aria-label','Read performance notes')
+      summary.setAttribute('aria-label','Show second reading')
       const more=note(subject)
       for(const a of more.querySelectorAll('a')) a.replaceWith(a.firstElementChild)
-      bio.append(el('details','',summary,more))
+      copy.append(el('details','',summary,more))
     }
-    const isolate=act.plate || act.inset || mass>.8 || rehearsal
-    if (isolate) {
-      const a=link(subject,'image',performer(subject,'performer'))
+    if (act.plate || act.inset || tone>.8) {
+      const view=link(subject,'image',surface(subject,'plate'))
       const caption=el('figcaption','',word(subject,60),word(48+target.use,42))
-      const figure=el('figure','',a,caption)
-      if (chorus || dialogue<.32) {
-        bio.children[Math.floor(local()*act.paragraphs)].after(figure)
-      } else if ((j+target.use)%3===0) entry.prepend(figure)
+      const figure=el('figure','',view,caption)
+      if (grain<.33 || sweep>.79) copy.children[Math.floor(local()*act.paragraphs)].after(figure)
+      else if (act.inset) entry.prepend(figure)
       else entry.append(figure)
-      entry.classList.add('portrait')
+      entry.classList.add('illustrated')
     }
-    if (backdrop<.4 && j%2 || backdrop>.75 && target.direction>0) entry.classList.add('tinted')
-    if (local()<spacing && !chorus && dialogue>=.32) entry.classList.add('paired')
-    if (act.inset) heading.after(bio)
-    else entry.append(bio)
-    if (solo<.41 && j%2===0) entry.classList.add('aside')
-    if (parallel && j%3!==2) {
-      if (j%3===0) body.append(el('div','duet'))
-      body.lastElementChild.append(entry)
-    } else body.append(entry)
+    if (local()<pitch && !tight && !entry.classList.contains('cross')) entry.classList.add('paired')
+    if (right && tone<.57) heading.after(copy)
+    else entry.append(copy)
+    body.append(entry)
   }
   main.append(body)
-
-  const wings=new Map()
-  const stills=new Map()
   function paint(time,mouse) {
-    const focus=main.querySelector('.lead a:focus-visible') || main.querySelector('.lead a:hover')
-    const together=venue.classList.contains('together')
-    for(const {canvas,subject} of cast) {
+    const t=control.valueAsNumber/1000
+    for(const {canvas,subject,line} of surfaces) {
       const rect=canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height) continue
-      if ((rect.bottom<0 || rect.top>innerHeight) && (!focus || canvas!==stage)) continue
+      if (!rect.width || !rect.height || rect.bottom<0 || rect.top>innerHeight) continue
       const w=rect.width,h=rect.height
       const ratio=Math.min(1.7,devicePixelRatio,1600/Math.max(w,h))
       if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
         canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
       }
       const c=canvas.getContext('2d')
-      const group=canvas===stage && together
-      const performers=group ? page.links : [canvas===stage && focus ? Number(focus.dataset.target) : subject]
-      const key=performers.join(' ')
-      const still=canvas===stage && stills.get(key)
-      if (!time && still && still.width===canvas.width && still.height===canvas.height) {
-        c.resetTransform()
-        c.clearRect(0,0,canvas.width,canvas.height)
-        c.drawImage(still,0,0)
-        canvas.dataset.performers=key
-        continue
-      }
       c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
-      c.clearRect(0,0,w,h)
-      const t=time ? (innerHeight-rect.top)/(innerHeight+h) : .5
-      canvas.dataset.performers=key
-      const cols=group ? Math.ceil(Math.sqrt(performers.length*Math.min(2,w/h))) : 1
-      const rows=Math.ceil(performers.length/cols)
-      const width=w/cols, height=h/rows
-      for (const [i,actor] of performers.entries()) {
-        const act=book.pages[actor]
-        const draw=book.troupe<.37 ? perform : book.troupe>.79 ? fan : act.water<.17 ? perform : pressure
-        const point=time ? mouse : [0,0]
-        if (!group) {
-          draw(c,book,actor,w,h,t,time,point)
-          continue
-        }
-        // Each performer keeps its own geometry when the cast takes a bow.
-        if (!wings.has(actor)) wings.set(actor,el('canvas',''))
-        const tile=wings.get(actor)
-        const row=Math.floor(i/cols)
-        const count=Math.min(cols,performers.length-row*cols)
-        if (tile.width!==Math.ceil(width) || tile.height!==Math.ceil(height)) {
-          tile.width=Math.ceil(width);tile.height=Math.ceil(height)
-        }
-        const ctx=tile.getContext('2d')
-        ctx.clearRect(0,0,width,height)
-        draw(ctx,book,actor,width,height,t,time,point)
-        const x=(i%cols+(cols-count)/2)*width
-        c.drawImage(tile,x,row*height+height*.052*Math.sin(time+i*2),width,height)
-      }
-      if (!time && canvas===stage) {
-        if (stills.size>=3) stills.delete(stills.keys().next().value)
-        const copy=el('canvas','')
-        copy.width=canvas.width;copy.height=canvas.height
-        copy.getContext('2d').drawImage(canvas,0,0)
-        stills.set(key,copy)
-      }
+      const drift=time ? (innerHeight/2-rect.top-h/2)/(innerHeight+h) : 0
+      const angle=Math.min(1,Math.max(0,t+drift*.22))
+      const render=book.pages[subject].water<.42 ? lathe : metal
+      const factor=Math.min(1,Math.sqrt(300000/(w*h)))
+      c.scale(1/factor,1/factor)
+      render(c,book,subject,w*factor,h*factor,line,angle,time,time ? mouse : [0,0])
     }
   }
-  return {main,paint}
+  return {main,paint,control}
 }
